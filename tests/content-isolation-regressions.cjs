@@ -1395,3 +1395,307 @@ test('turn indicator hover attachments, counter, and command exit codes translat
     assert.equal(w.document.getElementById('lc-folder').textContent, 'folder');
     assert.equal(w.document.getElementById('lc-drive').textContent, 'drive');
 });
+
+test('feeds, credentials, reactions, session search and coordinator icons translate in pt-BR', async t => {
+    const w = await fixture(t, '<!doctype html><html><body></body></html>', win => {
+        win.setTimeout = () => 0;
+    });
+    const doc = w.document;
+    const add = html => { const el = doc.createElement('div'); el.innerHTML = html; doc.body.append(el); return el; };
+
+    // Modelos dinâmicos: respostas, prefixos de credencial/plugin, envio, automação, agentes em segundo plano, reações e conflitos de atalho
+    const dynBox = add([
+        '<span>1 reply</span>',
+        '<span>3 replies</span>',
+        '<span>Permission: filesystem</span>',
+        '<span>Plugin: dynatrace</span>',
+        '<span>Project: MyRepo</span>',
+        '<span>Uploading diagram.png...</span>',
+        '<span>Running “Daily Sync” now</span>',
+        '<span>2 agents working quietly in the background. Anything that needs your input will show up here.</span>',
+        '<span>You reacted with thumbs up</span>',
+        '<span>Remove heart reaction</span>',
+        '<span>Conflicts with "Open Terminal" (press Enter to replace)</span>',
+        '<button>Add secret</button>',
+        '<button>View plan</button>'
+    ].join('|'));
+
+    // Estrutura DOM real do main.js v2.36.0 com JSX segmentado (feeds-view, status e selos flutuantes, busca dividida, modal de credenciais)
+    const feed = add('<div data-testid="feeds-view">' +
+        '<header><h1>Feeds</h1><button>Reset (3 cleared)</button></header>' +
+        '<div data-testid="feed-caught-up"><button>Show all (12)</button><button>Restore 4 cleared</button></div>' +
+        '<section><h3>Deliverable</h3><span>Earlier</span><button>Inspect</button><button>Respond</button><button>Looks good</button><span>Subagent needs approval</span></section>' +
+        '</div>');
+
+    const workerSec = doc.createElement('section');
+    const workerH3 = doc.createElement('h3');
+    workerH3.textContent = 'Subagent worker';
+    const workerP = doc.createElement('p');
+    const workerParent = doc.createElement('span');
+    workerParent.textContent = 'parent conversation';
+    workerP.append(doc.createTextNode('Worker'), doc.createTextNode(' spawned from'), doc.createTextNode(' '), workerParent, doc.createTextNode('.'));
+    workerSec.append(workerH3, workerP);
+    feed.appendChild(workerSec);
+
+    const cred = add('<div data-testid="credential-modal">' +
+        '<span id="cred-kind-label">Type</span>' +
+        '<label for="cred-raw-env">Key</label>' +
+        '<label for="cred-raw-val">Value</label>' +
+        '<span data-testid="credential-auth-pill">Env var</span>' +
+        '<button data-testid="credential-rotate-1" aria-label="Replace MyKey">Replace</button>' +
+        '<div data-testid="delete-credential-modal"></div>' +
+        '</div>');
+    const delModal = cred.querySelector('[data-testid="delete-credential-modal"]');
+    const delKey = doc.createElement('strong');
+    delKey.textContent = 'API_KEY';
+    delModal.append(
+        doc.createTextNode('Are you sure you want to delete'),
+        doc.createTextNode(' '),
+        delKey,
+        doc.createTextNode('?'),
+        doc.createTextNode(' '),
+        doc.createTextNode('Deleted secrets cannot be recovered.')
+    );
+
+    const search = add('<div data-testid="agent-remote-session-search">' +
+        '<div data-testid="agent-remote-session-search-older-banner"><span>Searching 50 loaded messages — older history available</span></div>' +
+        '<div data-testid="agent-remote-session-search-empty">No messages matching “foo” in loaded messages.</div>' +
+        '</div>');
+
+    const sidebar = add('<button type="button" data-testid="aux-pane-floating-composer-status" data-floating-composer-status="true" aria-label="Canceling — restore split view"><span>Canceling</span></button>' +
+        '<span data-testid="aux-pane-floating-composer-attachment-badge"><span>2 Attached</span></span>' +
+        '<span data-testid="aux-pane-floating-composer-attachment-badge" id="compact-attach"><span>2<span> Attached</span></span></span>' +
+        '<span data-testid="aux-pane-floating-composer-comment-badge"><span>2 Comments</span></span>' +
+        '<span data-testid="aux-pane-floating-composer-comment-badge" id="compact-comment"><span>1<span> Comment</span></span></span>' +
+        '<button data-testid="chat-composer-attachment-remove" aria-label="Remove spec.pdf"></button>' +
+        '<button data-testid="agents-hide-non-admin-btn">Hide non-admin (5)</button>' +
+        '<button data-testid="agents-show-all-btn">Show all (2 hidden)</button>' +
+        '<button data-testid="coordinator-icon-option-Rocket" aria-label="Rocket"></button>' +
+        '<button data-testid="coordinator-icon-option-Package" aria-label="Package"></button>' +
+        '<div id="hover-card"><div><span>Canceling</span></div><div>Forked from MainTask</div><div><span data-testid="conversation-hover-card-kind">Scheduled</span></div><div>Updated 11:24 AM</div></div>');
+
+    const rc = doc.createElement('p');
+    const rcBtn = doc.createElement('button');
+    rcBtn.textContent = 'copy link';
+    rc.append(doc.createTextNode('Scan the code to open this device in Remote Control, or'), doc.createTextNode(' '), rcBtn, doc.createTextNode('.'));
+    doc.body.appendChild(rc);
+
+    // Nós de texto segmentados do React (estrutura real por arrays)
+    const splitReset = doc.createElement('button');
+    splitReset.append(doc.createTextNode('Reset ('), doc.createTextNode('6'), doc.createTextNode(' cleared)'));
+    feed.appendChild(splitReset);
+
+    const splitRestore = doc.createElement('button');
+    splitRestore.append(doc.createTextNode('Restore '), doc.createTextNode('8'), doc.createTextNode(' cleared'));
+    feed.appendChild(splitRestore);
+
+    const splitOlder = doc.createElement('div');
+    splitOlder.setAttribute('data-testid', 'agent-remote-session-search-older-banner');
+    const splitOlderSpan = doc.createElement('span');
+    splitOlderSpan.append(doc.createTextNode('Searching '), doc.createTextNode('50'), doc.createTextNode(' loaded'), doc.createTextNode(' '), doc.createTextNode('messages'), doc.createTextNode(' \u2014 older history available'));
+    splitOlder.appendChild(splitOlderSpan);
+    doc.body.appendChild(splitOlder);
+
+    const splitSettingsEmpty = doc.createElement('div');
+    splitSettingsEmpty.setAttribute('data-testid', 'settings-search-empty');
+    splitSettingsEmpty.append(doc.createTextNode('No settings match \u201c'), doc.createTextNode('proxy'), doc.createTextNode('\u201d'));
+    doc.body.appendChild(splitSettingsEmpty);
+
+    await settle();
+
+    assert.equal(
+        dynBox.textContent,
+        '1 resposta|3 respostas|Permissão: filesystem|Plugin: dynatrace|Projeto: MyRepo|Enviando diagram.png...|Executando "Daily Sync" agora|2 agentes trabalhando silenciosamente em segundo plano. Tudo o que precisar da sua resposta aparecerá aqui.|Você reagiu com curtir|Remover reação coração|Conflita com "Open Terminal" (pressione Enter para substituir)|Adicionar segredo|Ver plano'
+    );
+    assert.equal(feed.querySelector('h1').textContent, 'Atividades');
+    assert.equal(feed.querySelector('header button').textContent, 'Redefinir (3 limpos)');
+    assert.equal(splitReset.textContent, 'Redefinir (6 limpos)');
+    assert.equal(splitRestore.textContent, 'Restaurar 8 limpos');
+    assert.equal(feed.querySelector('[data-testid="feed-caught-up"]').textContent, 'Mostrar tudo (12)Restaurar 4 limpos');
+    assert.equal(feed.querySelector('h3').textContent, 'Entrega');
+    assert.equal(feed.querySelector('section').textContent, 'EntregaAnterioresInspecionarResponderTudo certoSubagente precisa de aprovação');
+    assert.equal(workerH3.textContent, 'Subagente executor');
+    assert.equal(workerP.textContent, 'Executor criado a partir de Conversa de origem.');
+
+    assert.equal(cred.querySelector('#cred-kind-label').textContent, 'Tipo');
+    assert.equal(cred.querySelector('label[for="cred-raw-env"]').textContent, 'Chave');
+    assert.equal(cred.querySelector('label[for="cred-raw-val"]').textContent, 'Valor');
+    assert.equal(cred.querySelector('[data-testid="credential-auth-pill"]').textContent, 'Variável de ambiente');
+    assert.equal(cred.querySelector('[data-testid="credential-rotate-1"]').textContent, 'Substituir');
+    assert.equal(cred.querySelector('[data-testid="credential-rotate-1"]').getAttribute('aria-label'), 'Substituir MyKey');
+    assert.equal(delModal.textContent, 'Tem certeza de que deseja excluir API_KEY? Segredos excluídos não podem ser recuperados.');
+
+    assert.equal(search.querySelector('[data-testid="agent-remote-session-search-older-banner"]').textContent, 'Pesquisando em 50 mensagens carregadas — histórico mais antigo disponível');
+    assert.equal(splitOlderSpan.textContent, 'Pesquisando em 50 mensagens carregadas — histórico mais antigo disponível');
+    assert.equal(search.querySelector('[data-testid="agent-remote-session-search-empty"]').textContent, 'Nenhuma mensagem corresponde a "foo" nas mensagens carregadas.');
+    assert.equal(splitSettingsEmpty.textContent, 'Nenhuma configuração corresponde a "proxy"');
+
+    assert.equal(sidebar.querySelector('[data-testid="aux-pane-floating-composer-status"]').textContent, 'Cancelando');
+    assert.equal(sidebar.querySelector('[data-testid="aux-pane-floating-composer-status"]').getAttribute('aria-label'), 'Cancelando — restaurar visualização dividida');
+    assert.equal(sidebar.querySelector('[data-testid="aux-pane-floating-composer-attachment-badge"]').textContent, '2 anexados');
+    assert.equal(sidebar.querySelector('#compact-attach').textContent, '2 anexados');
+    assert.equal(sidebar.querySelector('[data-testid="aux-pane-floating-composer-comment-badge"]').textContent, '2 comentários');
+    assert.equal(sidebar.querySelector('#compact-comment').textContent, '1 comentário');
+    assert.equal(sidebar.querySelector('[data-testid="chat-composer-attachment-remove"]').getAttribute('aria-label'), 'Remover spec.pdf');
+    assert.equal(sidebar.querySelector('[data-testid="agents-hide-non-admin-btn"]').textContent, 'Ocultar não administradores (5)');
+    assert.equal(sidebar.querySelector('[data-testid="agents-show-all-btn"]').textContent, 'Mostrar tudo (2 ocultos)');
+    assert.equal(sidebar.querySelector('[data-testid="coordinator-icon-option-Rocket"]').getAttribute('aria-label'), 'Foguete');
+    assert.equal(sidebar.querySelector('[data-testid="coordinator-icon-option-Package"]').getAttribute('aria-label'), 'Pacote');
+    assert.equal(sidebar.querySelector('#hover-card').textContent, 'CancelandoRamificada de MainTaskAgendadoAtualizou 11:24 AM');
+    assert.equal(rc.textContent, 'Escaneie o código para abrir este dispositivo no controle remoto, ou copiar link.');
+
+    // Asserções de isolamento: palavras soltas fora do contêiner restrito e respostas da IA permanecem intactas
+    const plainWords = add([
+        '<span>Type</span>', '<span>Key</span>', '<span>Value</span>', '<span>Replace</span>',
+        '<span>Inspect</span>', '<span>Respond</span>', '<span>Deliverable</span>', '<span>Earlier</span>',
+        '<span>Feeds</span>', '<span>Canceling</span>', '<span>Attached</span>', '<span>Worker</span>',
+        '<span>Rocket</span>', '<span>Package</span>'
+    ].join('|'));
+    const aiReply = add('<div data-testid="planner-response-text"><span>1 reply</span>|<span>Plugin: dynatrace</span>|<span>Reset (3 cleared)</span></div>');
+
+    // Atualizações in-loco do React nos nós de contagem mantêm prefixos e sufixos sincronizados
+    splitReset.childNodes[1].data = '9';
+    splitOlderSpan.childNodes[1].data = '120';
+    await settle();
+
+    assert.equal(plainWords.textContent, 'Type|Key|Value|Replace|Inspect|Respond|Deliverable|Earlier|Feeds|Canceling|Attached|Worker|Rocket|Package');
+    assert.equal(aiReply.textContent, '1 reply|Plugin: dynatrace|Reset (3 cleared)');
+    assert.equal(splitReset.textContent, 'Redefinir (9 limpos)');
+    assert.equal(splitOlderSpan.textContent, 'Pesquisando em 120 mensagens carregadas — histórico mais antigo disponível');
+});
+
+test('v2.37.0 theme apply, remote automation chat setup, thread quote/reactions, mention headers and link title errors translate in pt-BR with isolation', async t => {
+    const html = `
+      <div>
+        <button id="t-apply" data-testid="plugin-theme-apply" aria-label="Apply Solarized Dark">Apply</button>
+        <button id="t-add" data-testid="plugin-theme-apply" aria-label="Add &amp; apply Solarized Dark">Add &amp; apply</button>
+        <button id="t-adding" data-testid="plugin-theme-apply" aria-label="Adding Solarized Dark">Adding...</button>
+        <button id="t-enable" data-testid="plugin-theme-apply" aria-label="Enable &amp; apply Solarized Dark">Enable &amp; apply</button>
+        <button id="t-enabling" data-testid="plugin-theme-apply" aria-label="Enabling Solarized Dark">Enabling...</button>
+        <section id="auto-card" data-testid="remote-automation-chat-card" aria-label="Set up remote automation in chat">
+          <p id="auto-title">Set up or change a remote automation in chat</p>
+          <p id="auto-desc">Describe what should run and when — the agent will ask any follow-up questions and configure the schedule for you.</p>
+          <button id="auto-btn">Set up in chat</button>
+        </section>
+        <button id="edit-chat" data-testid="cloud-trigger-detail-edit-in-chat" aria-label="Edit Daily Digest in chat">Edit in chat</button>
+        <button id="copy-link" data-testid="session-copy-thread-link" aria-label="Copy thread link">Copy thread link</button>
+        <button id="copied-link" data-testid="session-copy-thread-link" aria-label="Thread link copied">Copied thread link</button>
+        <button id="quote-btn" data-testid="session-message-quote-block">
+          <span id="quote-sender" class="truncate font-medium">Message</span>
+          <span id="quote-snippet" class="truncate text-muted-foreground">Message</span>
+        </button>
+        <div id="quote-unloaded" data-testid="session-message-quote-block"><span>Quoted message</span></div>
+        <button id="react-add" data-testid="session-reaction-details-toggle">React with 🔥</button>
+        <button id="react-rm" data-testid="session-reaction-details-toggle">Remove your reaction</button>
+        <div id="m-agents" data-testid="chat-mention-section-header">Agents</div>
+        <div id="m-people" data-testid="chat-mention-section-header">People</div>
+        <span id="from-settings" data-testid="permissions-default-tag">From settings</span>
+        <div id="signin-err">
+          <span id="signin-msg">Sign-in is currently unavailable.</span>
+          <button id="signin-retry" aria-label="Retry loading sign-in for Linear">Try again</button>
+        </div>
+        <div id="link-errs">
+          <span id="le-1">Couldn't load link title</span>
+          <span id="le-2">Couldn't load Google Docs link title</span>
+          <span id="le-3">You don't have access to this Google Docs link, so its title couldn't be added.</span>
+          <span id="le-4">Timed out fetching the link's title.</span>
+          <span id="le-5">Couldn't fetch the Notion link's title.</span>
+        </div>
+        <div id="plain-isolation">
+          <span id="iso-apply">Apply</span>
+          <span id="iso-people">People</span>
+          <span id="iso-message">Message</span>
+          <span id="iso-react">React with TypeScript</span>
+        </div>
+      </div>
+    `;
+
+    const w = await fixture(t, html);
+    const d = w.document;
+    assert.equal(d.getElementById('t-apply').textContent, 'Aplicar');
+    assert.equal(d.getElementById('t-apply').getAttribute('aria-label'), 'Aplicar Solarized Dark');
+    assert.equal(d.getElementById('t-add').textContent, 'Adicionar e aplicar');
+    assert.equal(d.getElementById('t-add').getAttribute('aria-label'), 'Adicionar e aplicar Solarized Dark');
+    assert.equal(d.getElementById('t-adding').textContent, 'Adicionando...');
+    assert.equal(d.getElementById('t-adding').getAttribute('aria-label'), 'Adicionando Solarized Dark');
+    assert.equal(d.getElementById('t-enable').textContent, 'Ativar e aplicar');
+    assert.equal(d.getElementById('t-enable').getAttribute('aria-label'), 'Ativar e aplicar Solarized Dark');
+    assert.equal(d.getElementById('t-enabling').textContent, 'Ativando...');
+    assert.equal(d.getElementById('t-enabling').getAttribute('aria-label'), 'Ativando Solarized Dark');
+    assert.equal(d.getElementById('auto-card').getAttribute('aria-label'), 'Configurar automação remota no chat');
+    assert.equal(d.getElementById('auto-title').textContent, 'Configurar ou alterar uma automação remota no chat');
+    assert.equal(d.getElementById('auto-desc').textContent, 'Descreva o que deve ser executado e quando — o agente fará as perguntas necessárias e configurará o agendamento para você.');
+    assert.equal(d.getElementById('auto-btn').textContent, 'Configurar no chat');
+    assert.equal(d.getElementById('edit-chat').textContent, 'Editar no chat');
+    assert.equal(d.getElementById('edit-chat').getAttribute('aria-label'), 'Editar Daily Digest na conversa');
+    assert.equal(d.getElementById('copy-link').getAttribute('aria-label'), 'Copiar link do tópico');
+    assert.equal(d.getElementById('copied-link').getAttribute('aria-label'), 'Link do tópico copiado');
+    assert.equal(d.getElementById('copied-link').textContent, 'Link do tópico copiado');
+    assert.equal(d.getElementById('quote-sender').textContent, 'Mensagem');
+    assert.equal(d.getElementById('quote-snippet').textContent, 'Message');
+    assert.equal(d.getElementById('quote-unloaded').textContent, 'Mensagem citada');
+    assert.equal(d.getElementById('react-add').textContent, 'Reagir com 🔥');
+    assert.equal(d.getElementById('react-rm').textContent, 'Remover sua reação');
+    assert.equal(d.getElementById('m-agents').textContent, 'Agentes');
+    assert.equal(d.getElementById('m-people').textContent, 'Pessoas');
+    assert.equal(d.getElementById('from-settings').textContent, 'Das configurações');
+    assert.equal(d.getElementById('signin-msg').textContent, 'O login está indisponível no momento.');
+    assert.equal(d.getElementById('signin-retry').getAttribute('aria-label'), 'Tentar carregar o login de Linear novamente');
+    assert.equal(d.getElementById('le-1').textContent, 'Não foi possível carregar o título do link');
+    assert.equal(d.getElementById('le-2').textContent, 'Não foi possível carregar o título do link do Google Docs');
+    assert.equal(d.getElementById('le-3').textContent, 'Você não tem acesso a este link do Google Docs, portanto não foi possível adicionar o título.');
+    assert.equal(d.getElementById('le-4').textContent, 'Tempo esgotado ao buscar o título do link.');
+    assert.equal(d.getElementById('le-5').textContent, 'Não foi possível buscar o título do link do Notion.');
+    assert.equal(d.getElementById('iso-apply').textContent, 'Apply');
+    assert.equal(d.getElementById('iso-people').textContent, 'People');
+    assert.equal(d.getElementById('iso-message').textContent, 'Message');
+    assert.equal(d.getElementById('iso-react').textContent, 'React with TypeScript');
+});
+
+test('v2.37.0 automations, marketplace cards, category descriptions and Global badge scope hints translate in pt-BR', async t => {
+    const w = await fixture(t, `
+      <div data-testid="sidecars-view" data-sidecar-type="automation">
+        <button data-testid="sidecar-create-with-prompt">Create with Prompt</button>
+        <div data-testid="remote-automation-consent-callout"><span>Connect an account so the agent can run automations.</span></div>
+      </div>
+      <div data-testid="customization-card" data-card-name="Google Docs">
+        <div>
+          <span id="badge-inst" aria-label="Global: Installed in C:\\Users\\wesle\\.gemini\\skills\\foo">Global</span>
+          <span id="badge-inc" aria-label="Global: Included by C:\\proj\\SKILL.md">Global</span>
+        </div>
+        <div class="text-sm text-muted-foreground truncate">Search, upload, download, and share files.</div>
+        <div class="text-sm text-muted-foreground truncate">Read, draft, and edit docs.</div>
+        <div class="text-sm text-muted-foreground truncate">Search, read, draft, and send emails in Gmail.</div>
+      </div>
+      <section aria-label="Google Workspace">
+        <p class="text-sm text-muted-foreground">Connect to Google Workspace, including Docs, Sheets, Slides, Drive, Calendar, and Gmail.</p>
+      </section>
+      <div id="modal-hints">
+        <span>Replace environment variable: API_TOKEN</span>
+        <span>Replace secret: WEBHOOK_KEY</span>
+        <span>Add environment variable: NODE_ENV</span>
+        <span>Add network secret: AUTH_HEADER</span>
+      </div>
+    `);
+    assert.equal(w.document.querySelector('[data-testid="sidecar-create-with-prompt"]').textContent, 'Criar com prompt');
+    assert.equal(w.document.querySelector('[data-testid="remote-automation-consent-callout"] span').textContent, 'Conecte uma conta para que o agente possa executar automações.');
+    assert.equal(w.document.getElementById('badge-inst').textContent, 'Global');
+    assert.equal(w.document.getElementById('badge-inst').getAttribute('aria-label'), 'Global: Instalado em C:\\Users\\wesle\\.gemini\\skills\\foo');
+    assert.equal(w.document.getElementById('badge-inc').getAttribute('aria-label'), 'Global: Incluído por C:\\proj\\SKILL.md');
+    const descs = Array.from(w.document.querySelectorAll('[data-testid="customization-card"] .truncate')).map(el => el.textContent);
+    assert.deepEqual(descs, [
+        'Pesquise, envie, baixe e compartilhe arquivos.',
+        'Leia, redija e edite documentos.',
+        'Pesquise, leia, crie rascunhos e envie e-mails no Gmail.'
+    ]);
+    assert.equal(w.document.querySelector('section p').textContent, 'Conecte-se ao Google Workspace, incluindo Docs, Sheets, Slides, Drive, Calendar e Gmail.');
+    assert.deepEqual(
+        Array.from(w.document.querySelectorAll('#modal-hints span')).map(el => el.textContent),
+        [
+            'Substituir variável de ambiente: API_TOKEN',
+            'Substituir segredo: WEBHOOK_KEY',
+            'Adicionar variável de ambiente: NODE_ENV',
+            'Adicionar segredo de rede: AUTH_HEADER'
+        ]
+    );
+});

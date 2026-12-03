@@ -35,5 +35,15 @@
   "When enabled, this agent will be able to access past conversations to inform its responses.": "Quando ativado, este agente poderá acessar conversas anteriores para embasar suas respostas.",
   "Coordinator instructions": "Instruções do coordenador",
   "Summarizing call…": "Resumindo chamada…",
-  "Coordinators": "Coordenadores"
+  "Coordinators": "Coordenadores",
+  "Agents Options": "Opções de agentes",
+  "New Personal Agent": "Novo agente pessoal",
+  "New Team Agent": "Novo agente de equipe",
+  "Hide from Sidebar": "Ocultar da barra lateral",
+  "Filter agents...": "Filtrar agentes...",
+  "Search by name or identity...": "Pesquisar por nome ou identidade...",
+  "Subagent worker": "Subagente executor",
+  "Subagent cleared": "Subagente limpo",
+  "Subagent is blocked and needs your decision.": "O subagente está bloqueado e precisa da sua decisão.",
+  "Subagent stopped with an error before finishing.": "O subagente parou com um erro antes de concluir."
 }

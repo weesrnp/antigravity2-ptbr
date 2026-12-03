@@ -19,13 +19,65 @@
         .sort((a, b) => b[0].length - a[0].length)
         .map(([k, v]) => [k, v, k.toLowerCase()]);
     const translatedValues = new WeakMap();
+    const translatedAttrValues = new WeakMap();
     const unchangedTextValues = new WeakMap();
     const longMissCache = new WeakMap();
     const originalParentTexts = new WeakMap();
     const dfsParentTexts = new WeakMap();
 
     // Isolamento de segurança leve: ignora scripts, estilos e blocos de código (pre/code)
-    const SKIP_TAGS = ['SCRIPT', 'STYLE', 'PRE', 'CODE'];
+    const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'PRE', 'CODE']);
+    const SHORT_TEXT_SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'SVG', 'MATH']);
+    const TRANSLATABLE_ATTRS = ['placeholder', 'title', 'aria-label'];
+    const HAS_LATIN_RE = /[A-Za-z]/;
+
+    // Leitura limitada de texto curto: ignora body/html/grandes contêineres/SVG, retornando null ao atingir o limite de caracteres ou nós para evitar concatenação de textContent da árvore inteira
+    function readBoundedTextRaw(el, maxLen = 500, maxVisited = 48, maxDirectChildren = 16) {
+        if (!el) return '';
+        if (typeof document !== 'undefined' && (el === document.body || el === document.documentElement)) return null;
+        if (el.childElementCount > maxDirectChildren) return null;
+        const rootChildren = el.childNodes;
+        if (!rootChildren || rootChildren.length === 0) return '';
+        if (rootChildren.length > maxVisited) return null;
+        let acc = '';
+        let visited = 0;
+        const stack = [];
+        for (let i = rootChildren.length - 1; i >= 0; i--) stack.push(rootChildren[i]);
+        while (stack.length > 0) {
+            const cur = stack.pop();
+            if (!cur) continue;
+            if (++visited > maxVisited) return null;
+            const nt = cur.nodeType;
+            if (nt === Node.TEXT_NODE) {
+                const v = cur.nodeValue;
+                if (v) {
+                    acc += v;
+                    if (acc.length > maxLen) return null;
+                }
+            } else if (nt === Node.ELEMENT_NODE) {
+                const t = (cur.tagName || '').toUpperCase();
+                if (SHORT_TEXT_SKIP_TAGS.has(t)) continue;
+                const ch = cur.childNodes;
+                if (ch && ch.length > 0) {
+                    if (ch.length > maxVisited - visited) return null;
+                    for (let i = ch.length - 1; i >= 0; i--) stack.push(ch[i]);
+                }
+            }
+        }
+        return acc;
+    }
+
+    function readBoundedText(el, maxLen = 500, maxVisited = 48, maxDirectChildren = 16) {
+        const res = readBoundedTextRaw(el, maxLen, maxVisited, maxDirectChildren);
+        return res === null ? '' : res;
+    }
+
+    function getParentText(p) {
+        if (!p) return '';
+        if (dfsParentTexts.has(p)) return dfsParentTexts.get(p);
+        if (originalParentTexts.has(p)) return originalParentTexts.get(p);
+        return readBoundedText(p, 500, 32);
+    }
 
     // Seletores de isolamento de código, campos de texto rico e conteúdo de conversa: exclui editores Lexical, mensagens do usuário, respostas da IA, raciocínio, blocos de código, terminal e caminhos de arquivo
     const CODE_ISOLATION_SELECTOR = 'script, style, pre, code, .monaco-editor, .cm-editor, .cm-line, [contenteditable="true"], [contenteditable="plaintext-only"], [contenteditable=""], [data-lexical-editor], .terminal, .xterm, .code-line, .code-block, .line-content, [aria-label="File Viewer"], [aria-label="Visualizador de arquivos"], [data-file-uri], [data-uri], [class*="diffEditor"], .token, .hljs, [class*="mtk"], .font-mono, [data-quotable-inline="true"], .context-scope-mention, [data-testid="file-title-name"], [data-testid="entity-pill"], [data-project-card="true"], [data-testid="conversation-row-sidebar"] span.truncate, [data-testid="conversation-row-history"] span.truncate, [translate="no"], .notranslate, .md-divider-spacing, .cursor-edit, [data-testid="user-input-step"] [data-quotable="true"], [data-testid="user-input-step"] .whitespace-pre-wrap, [data-testid="planner-response-text"], [data-testid="thinking-collapsible-trigger"] + div, [data-testid="thinking-collapsible-trigger"] ~ div, .msg-body, .sys-text, .node-label, .raw-meta .path, .o2-mauth, .hv-nm, .o2-wchip.bee > span:last-child, .o2-m[data-o2who]:not(.all) > span:last-child';
@@ -80,6 +132,24 @@
                 el = (root && root.host) ? root.host : null;
             }
             return false;
+        } catch (e) {
+            return true;
+        }
+    }
+
+    // Durante a descida DFS com ancestral já verificado como não isolado, checa apenas o próprio elemento para evitar chamadas repetidas a closest na cadeia de ancestrais
+    function isElementSelfIsolated(el) {
+        try {
+            if (!el) return false;
+            if (el.isContentEditable) return true;
+            const active = typeof document !== 'undefined' ? document.activeElement : null;
+            if (active === el && (active.isContentEditable || active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || (active.getAttribute && active.getAttribute('data-lexical-editor') === 'true'))) {
+                return true;
+            }
+            if (typeof el.matches === 'function') {
+                return el.matches(CODE_ISOLATION_SELECTOR);
+            }
+            return isCodeOrEditor(el);
         } catch (e) {
             return true;
         }
@@ -572,6 +642,7 @@
 
     function translateIsolatedToolCallChrome(container) {
         if (!container || container.nodeType !== Node.ELEMENT_NODE || container.isContentEditable) return;
+        if (typeof container.matches === 'function' && container.matches(RAW_CODE_ISOLATION_SELECTOR)) return;
         if (typeof container.closest === 'function' && container.closest(RAW_CODE_ISOLATION_SELECTOR)) return;
         if (isInsideActualThinkingBody(container)) return;
 
@@ -584,10 +655,11 @@
         const strictCodeSel = 'pre, code, .code-block, .hljs, .code-line, .line-content, .cm-editor, .monaco-editor, .terminal, .xterm';
         for (const el of candidates) {
             if (!el || el.isContentEditable) continue;
+            if (typeof el.matches === 'function' && el.matches(RAW_CODE_ISOLATION_SELECTOR)) continue;
             if (typeof el.closest === 'function' && el.closest(RAW_CODE_ISOLATION_SELECTOR)) continue;
             if (isInsideActualThinkingBody(el)) continue;
             if (typeof el.querySelector === 'function' && el.querySelector(strictCodeSel)) continue;
-            const fullNorm = norm(el.textContent || '');
+            const fullNorm = norm(readBoundedText(el, 240, 24));
             if (!fullNorm) continue;
             const truncZh = translateTruncatedNotice(fullNorm);
             if (truncZh) {
@@ -845,6 +917,8 @@
         'side question': ['pergunta paralela'],
         automation: ['automação'],
         'scheduled task': ['tarefa agendada'],
+        task: ['tarefa'],
+        tasks: ['tarefas'],
         file: ['arquivo'],
         files: ['arquivos'],
         tab: ['aba'],
@@ -993,6 +1067,26 @@
         const isNow = /^now$/i.test(timing);
         const audPt = formatPlanAudience(aud);
         return model + (isNow ? ' agora está disponível para ' : ' está disponível atualmente para ') + audPt;
+    }
+
+    const REACTION_LABEL_MAP = {
+        'thumbs up': 'curtir',
+        'thumbs down': 'não curtir',
+        'eyes': 'olhos',
+        'heart': 'coração'
+    };
+    function translateReactionLabel(raw) {
+        const k = norm(raw).toLowerCase();
+        return Object.prototype.hasOwnProperty.call(REACTION_LABEL_MAP, k) ? REACTION_LABEL_MAP[k] : raw;
+    }
+
+    function translateInstallScopeHint(raw) {
+        if (!raw) return null;
+        const m = norm(raw).match(/^(Global:\s*)?(Installed in|Included by)\s+(.+)$/i);
+        if (!m) return null;
+        const prefix = m[1] ? 'Global: ' : '';
+        const verb = /^Installed/i.test(m[2]) ? 'Instalado em ' : 'Incluído por ';
+        return prefix + verb + m[3];
     }
 
     const DYNAMIC_RULES = [
@@ -2010,6 +2104,121 @@
             const pZh = translateExactOrDynamic(pNorm) || prefix;
             return pZh + ' · Encerrado com código ' + code;
         }],
+        // Modelos de interação dinâmica v2.36.0 (respostas, correspondências, tópicos, reações, anexos, atividades e credenciais)
+        [/^(\d+)\s+repl(?:y|ies)$/i, (m, n) => n + (Number(n) === 1 ? ' resposta' : ' respostas')],
+        [/^(\d+\+?)\s+match(?:es)?$/i, (m, n) => n + (n === '1' ? ' correspondência' : ' correspondências')],
+        [/^Scroll to Bottom\s*\((\d+)\s+unread\)$/i, (m, n) => 'Rolar até o fim (' + n + (Number(n) === 1 ? ' não lida)' : ' não lidas)')],
+        [/^Sort and filter conversations\s*\((\d+)\s+active\)$/i, (m, n) => 'Ordenar e filtrar conversas (' + n + (Number(n) === 1 ? ' ativa)' : ' ativas)')],
+        [/^Reply in thread to\s+(.+)$/i, (m, who) => 'Responder no tópico para ' + who],
+        [/^Copied link to\s+(.+)$/i, (m, target) => 'Link de ' + target + ' copiado'],
+        [/^Copy link to\s+(.+)$/i, (m, target) => 'Copiar link de ' + target],
+        [/^Open thread:\s*(.+)$/i, (m, title) => 'Abrir tópico: ' + title],
+        [/^Open thread\s+(.+)$/i, (m, title) => 'Abrir tópico ' + title],
+        [/^Thread:\s*(.+)$/i, (m, title) => 'Tópico: ' + title],
+        [/^(Thread|Topic)\s+([A-Za-z0-9_-]{4,})$/i, (m, kind, id) => (/^thread$/i.test(kind) ? 'Tópico ' : 'Tema ') + id],
+        [/^(.+?)\s+\((\d+)\),\s*click to remove your reaction$/i, (m, r, n) => translateReactionLabel(r) + ' (' + n + '), clique para remover sua reação'],
+        [/^Remove\s+(.+?)\s+reaction$/i, (m, r) => 'Remover reação ' + translateReactionLabel(r)],
+        [/^You reacted with\s+(.+)$/i, (m, r) => 'Você reagiu com ' + translateReactionLabel(r)],
+        [/^(.+?)\s+reacted with\s+(.+)$/i, (m, who, r) => who + ' reagiu com ' + translateReactionLabel(r)],
+        [/^Preview\s+(.+)$/i, (m, item) => /^unavailable\b/i.test(item.trim()) ? m : ('Pré-visualizar ' + item)],
+        [/^Adding\.\.\.\s*(.+)$/i, (m, item) => 'Adicionando ' + item + '...'],
+        [/^Added\s+(.+?)\s+and installed\s+(.+?)\.?$/i, (m, a, b) => 'Adicionou ' + a + ' e instalou ' + b + '.'],
+        [/^Added\s+(.+)$/i, (m, item) => 'Adicionou ' + item],
+        [/^Retry uploading\s+(.+)$/i, (m, item) => 'Tentar enviar ' + item + ' novamente'],
+        [/^Upload failed for\s+(.+)$/i, (m, item) => 'Falha ao enviar ' + item],
+        [/^Upload error:\s*(.+)$/i, (m, err) => 'Erro no envio: ' + err],
+        [/^Attachment error:\s*(.+)$/i, (m, err) => 'Erro no anexo: ' + err],
+        [/^Uploading\s+(.+?)(\.\.\.|…)?$/i, (m, item, ell) => 'Enviando ' + item + (ell || '')],
+        [/^View\s+(.+?)\s+full screen$/i, (m, item) => 'Ver ' + item + ' em tela cheia'],
+        [/^Screenshot for\s+(.+)$/i, (m, target) => 'Captura de tela de ' + target],
+        [/^Details for\s+(.+)$/i, (m, target) => 'Detalhes de ' + target],
+        [/^Maximum\s+(\d+)\s+attachments reached$/i, (m, n) => 'Limite máximo de ' + n + (Number(n) === 1 ? ' anexo atingido' : ' anexos atingido')],
+        [/^Permission:\s*(.+)$/i, (m, p) => 'Permissão: ' + p],
+        [/^Looks good on\s+(.+?)\s+[—–-]\s+go ahead and proceed\.?$/i, (m, item) => 'Tudo certo com ' + item + ' — pode prosseguir.'],
+        [/^Running\s+[“"](.+?)[”"]\s+now$/i, (m, name) => 'Executando "' + name + '" agora'],
+        [/^Run failed:\s*(.+)$/i, (m, err) => 'Falha na execução: ' + err],
+        [/^Automation error:\s*(.+)$/i, (m, err) => 'Erro de automação: ' + err],
+        [/^Environment paused\.\s*Click to resume it and load the\s+(.+?)\.?$/i, (m, target) => 'Ambiente pausado. Clique para retomar e carregar ' + target + '.'],
+        [/^Hid\s+(.+?)\s+from sidebar$/i, (m, name) => 'Ocultou ' + name + ' da barra lateral'],
+        [/^Show in Sidebar\s*\((\d+)\/(\d+)\)$/i, (m, a, b) => 'Mostrar na barra lateral (' + a + '/' + b + ')'],
+        [/^(.+?)\s+waiting on you$/i, (m, name) => name + ' aguardando você'],
+        [/^(.+?)\s+needing your input$/i, (m, name) => name + ' precisando da sua resposta'],
+        [/^(.+?)\s+[—–-]\s+restore split view$/i, (m, label) => {
+            const lNorm = norm(label);
+            const lPt = lNorm === 'Canceling' ? 'Cancelando'
+                : lNorm === 'Unread' ? 'Não lida'
+                : (!/restore split view$/i.test(lNorm) && translateExactOrDynamic(lNorm)) || label;
+            return lPt + ' — restaurar visualização dividida';
+        }],
+        [/^(\d+)\s+agents?\s+working quietly in the background\.\s*Anything that needs your input will show up here\.?$/i, (m, n) => Number(n) === 1
+            ? '1 agente trabalhando silenciosamente em segundo plano. Tudo o que precisar da sua resposta aparecerá aqui.'
+            : (n + ' agentes trabalhando silenciosamente em segundo plano. Tudo o que precisar da sua resposta aparecerá aqui.')],
+        [/^(.+?)\s+\(Disabled\)$/i, (m, name) => name + ' (Desativado)'],
+        [/^(.+?)\s+\(Remote\)$/i, (m, name) => name + ' (Remoto)'],
+        [/^(.+?)\s+\(experimental\)$/i, (m, name) => name + ' (experimental)'],
+        [/^Plugin:\s*(.+)$/i, (m, name) => 'Plugin: ' + name],
+        [/^Project:\s*(.+)$/i, (m, name) => 'Projeto: ' + name],
+        [/^Retry loading\s+(.+?)\s+configuration$/i, (m, name) => 'Tentar carregar a configuração de ' + name + ' novamente'],
+        [/^Couldn't load plugin configuration:\s*(.+)$/i, (m, err) => 'Não foi possível carregar a configuração do plugin: ' + err],
+        [/^Configure\s+(.+?),\s*values missing$/i, (m, name) => 'Configurar ' + name + ' (valores ausentes)'],
+        [/^Replace environment variable:\s*(.+)$/i, (m, name) => 'Substituir variável de ambiente: ' + name],
+        [/^Replace secret:\s*(.+)$/i, (m, name) => 'Substituir segredo: ' + name],
+        [/^Add\s+(environment variable|network secret):\s*(.+)$/i, (m, kind, name) => (/^environment/i.test(kind) ? 'Adicionar variável de ambiente: ' : 'Adicionar segredo de rede: ') + name],
+        [/^(Cookie name|Query param)\s+is required\.$/i, (m, field) => /^cookie/i.test(field) ? 'O nome do cookie é obrigatório.' : 'O parâmetro de consulta é obrigatório.'],
+        [/^Please fill in all required fields:\s*(.+)$/i, (m, fields) => 'Preencha todos os campos obrigatórios: ' + fields],
+        [/^Failed to save configuration:\s*(.+)$/i, (m, err) => 'Falha ao salvar a configuração: ' + err],
+        [/^Environment variable\s+"(.+?)"\s+is reserved by the system and cannot be used\.\s*Choose a different\s+(key|name)\.?$/i, (m, name, field) => {
+            const fPt = /^key$/i.test(field) ? 'uma chave diferente' : 'um nome diferente';
+            return 'A variável de ambiente "' + name + '" é reservada pelo sistema e não pode ser usada. Escolha ' + fPt + '.';
+        }],
+        [/^Environment variable\s+"(.+?)"\s+is already used by\s+(.+?)\s+in this scope\.\s*Choose a different\s+(key|name)\s+or\s+(delete|replace|update)\s+the existing credential\.?$/i, (m, name, owner, field, act) => {
+            const ownerPt = owner.replace(/^an Environment Variable/i, 'uma variável de ambiente')
+                .replace(/^a Network Secret/i, 'um segredo de rede')
+                .replace(/^another credential$/i, 'outra credencial');
+            const fPt = /^key$/i.test(field) ? 'uma chave diferente' : 'um nome diferente';
+            const aPt = /^delete$/i.test(act) ? 'exclua' : (/^replace$/i.test(act) ? 'substitua' : 'atualize');
+            return 'A variável de ambiente "' + name + '" já está em uso por ' + ownerPt + ' neste escopo. Escolha ' + fPt + ' ou ' + aPt + ' a credencial existente.';
+        }],
+        [/^Compare responses from\s+(\d+)\s+models side-by-side to find the best result\.?$/i, (m, n) => 'Compare respostas de ' + n + (Number(n) === 1 ? ' modelo lado a lado para encontrar o melhor resultado.' : ' modelos lado a lado para encontrar o melhor resultado.')],
+        [/^Conflicts with\s+"(.+?)"\s*\(press Enter to replace\)$/i, (m, name) => 'Conflita com "' + name + '" (pressione Enter para substituir)'],
+        [/^Conflicts with\s+"(.+?)"\s*\((.+?)\)$/i, (m, name, reason) => 'Conflita com "' + name + '" (' + reason + ')'],
+        [/^Conflicts with\s+"(.+?)"$/i, (m, name) => 'Conflita com "' + name + '"'],
+        [/^Conflict:\s*also assigned to\s+(.+)$/i, (m, name) => 'Conflito: também atribuído a ' + name],
+        [/^(.+?)\s+[—–-]\s+(Inserts|Toggles):\s*(.+)$/, (m, desc, kind, code) => desc + ' — ' + (/^Inserts$/i.test(kind) ? 'Insere: ' : 'Alterna: ') + code],
+        [/^You have\s+(\d+)\s+conversations in progress\.\s*Updating will cancel them and you'll need to manually restart them\.?$/i, (m, n) => Number(n) === 1
+            ? 'Você tem 1 conversa em andamento. Atualizar irá cancelá-la e você precisará reiniciá-la manualmente.'
+            : ('Você tem ' + n + ' conversas em andamento. Atualizar irá cancelá-las e você precisará reiniciá-las manualmente.')],
+        [/^You have\s+(\d+)\s+conversations in progress\.\s*Updating will interrupt them,\s*and they will automatically resume once the update completes\.?$/i, (m, n) => Number(n) === 1
+            ? 'Você tem 1 conversa em andamento. Atualizar irá interrompê-la, e ela será retomada automaticamente quando a atualização terminar.'
+            : ('Você tem ' + n + ' conversas em andamento. Atualizar irá interrompê-las, e elas serão retomadas automaticamente quando a atualização terminar.')],
+        [/^Reset\s*\((\d+)\s+cleared\)$/i, (m, n) => 'Redefinir (' + n + (Number(n) === 1 ? ' limpo)' : ' limpos)')],
+        [/^Show all\s*\((\d+)\)$/i, (m, n) => 'Mostrar tudo (' + n + ')'],
+        [/^Restore\s+(\d+)\s+cleared$/i, (m, n) => 'Restaurar ' + n + (Number(n) === 1 ? ' limpo' : ' limpos')],
+        [/^Hide non-admin\s*\((\d+)\)$/i, (m, n) => 'Ocultar não administradores (' + n + ')'],
+        [/^Show all\s*\((\d+)\s+hidden\)$/i, (m, n) => 'Mostrar tudo (' + n + (Number(n) === 1 ? ' oculto)' : ' ocultos)')],
+        [/^Forked from\s+(.+)$/i, (m, title) => 'Ramificada de ' + title],
+        [/^No settings match\s+[“"](.+?)[”"]$/i, (m, q) => 'Nenhuma configuração corresponde a "' + q + '"'],
+        [/^No messages matching\s+[“"](.+?)[”"]\s+in loaded messages\.?$/i, (m, q) => 'Nenhuma mensagem corresponde a "' + q + '" nas mensagens carregadas.'],
+        [/^Searching\s+(\d+)\s+loaded messages?\s*[—–-]\s*older history available$/i, (m, n) => 'Pesquisando em ' + n + (Number(n) === 1 ? ' mensagem carregada — histórico mais antigo disponível' : ' mensagens carregadas — histórico mais antigo disponível')],
+        [/^(\d+)\s+Attached$/, (m, n) => n + (Number(n) === 1 ? ' anexado' : ' anexados')],
+        // Modelos de interação dinâmica v2.37.0 (aplicação de tema, automação remota, repetição de login e títulos de links)
+        [/^Add & apply\s+(.+)$/i, (m, name) => 'Adicionar e aplicar ' + name],
+        [/^Enable & apply\s+(.+)$/i, (m, name) => 'Ativar e aplicar ' + name],
+        [/^Edit\s+(.+?)\s+in chat$/i, (m, name) => 'Editar ' + name + ' na conversa'],
+        [/^Retry loading sign-in for\s+(.+)$/i, (m, name) => 'Tentar carregar o login de ' + name + ' novamente'],
+        [/^Couldn't load\s+(?:(.+?)\s+)?link title$/i, (m, provider) => provider
+            ? ('Não foi possível carregar o título do link do ' + provider)
+            : 'Não foi possível carregar o título do link'],
+        [/^You don't have access to this\s+(?:(.+?)\s+)?link,\s*so its title couldn't be added\.?$/i, (m, provider) => provider
+            ? ('Você não tem acesso a este link do ' + provider + ', portanto não foi possível adicionar o título.')
+            : 'Você não tem acesso a este link, portanto não foi possível adicionar o título.'],
+        [/^Timed out fetching the\s+(?:(.+?)\s+)?link's title\.?$/i, (m, provider) => provider
+            ? ('Tempo esgotado ao buscar o título do link do ' + provider + '.')
+            : 'Tempo esgotado ao buscar o título do link.'],
+        [/^Couldn't fetch the\s+(?:(.+?)\s+)?link's title\.?$/i, (m, provider) => provider
+            ? ('Não foi possível buscar o título do link do ' + provider + '.')
+            : 'Não foi possível buscar o título do link.'],
+        [/^(Global:\s*)?(Installed in|Included by)\s+(.+)$/i, (m, g, kind, rest) => (g ? 'Global: ' : '') + (/^Installed/i.test(kind) ? 'Instalado em ' : 'Incluído por ') + rest],
         [/^(Running|Ran|Searching|Searched|Analyzing|Analyzed|Reading|Editing|Edited|Writing|Wrote|Creating|Created|Deleting|Deleted|Viewing|Listing|Listed|Checking|Checked|Calling|Called|Invoking|Invoked|Executing|Executed|Fetching|Fetched|Updating|Updated|Waiting for)\s+(.+)$/, (m, verb, rest) => {
             const restTrim = rest.trim();
             if (!restTrim || restTrim.length > 100 || /[.!?。！？]$/.test(restTrim)) return m;
@@ -2088,7 +2297,7 @@
             const qSuffix = qMark ? '?' : '';
             if (verb.toLowerCase() === 'new') {
                 const firstWord = nZh.split(' ')[0];
-                const fem = /^(pasta|pastas|regra|regras|conta|contas|conversa|conversas|pergunta|perguntas|automação|tarefa|aba|janela|gravação|gravações|voz|prévia|máquina|extensão|extensões|ferramenta|ferramentas|habilidade|habilidades)\b/i.test(firstWord);
+                const fem = /^(pasta|pastas|regra|regras|conta|contas|conversa|conversas|pergunta|perguntas|automação|tarefa|tarefas|aba|janela|gravação|gravações|voz|prévia|máquina|extensão|extensões|ferramenta|ferramentas|habilidade|habilidades)\b/i.test(firstWord);
                 const pl = /(s|es|ões)$/i.test(firstWord) && !/^cookies$/i.test(firstWord);
                 return (fem ? (pl ? 'Novas ' : 'Nova ') : (pl ? 'Novos ' : 'Novo ')) + nZh + qSuffix;
             }
@@ -2096,25 +2305,49 @@
         }],
     ];
 
-    function translateExactOrDynamic(t) {
-        const usageTrans = translateUsageText(t);
-        if (usageTrans) return usageTrans;
-        const shortcutTrans = translateWithShortcut(t);
-        if (shortcutTrans) return shortcutTrans;
-        if (map.has(t)) return map.get(t);
-        const lower = t.toLowerCase();
-        if (lowerMap.has(lower)) return lowerMap.get(lower);
-        for (const [regex, replacer] of DYNAMIC_RULES) {
-            if (regex.test(t)) return t.replace(regex, replacer);
+    const EXACT_DYNAMIC_CACHE = new Map();
+    const MAX_EXACT_DYNAMIC_CACHE = 8000;
+
+    function exactDynamicCacheSet(key, val) {
+        if (EXACT_DYNAMIC_CACHE.has(key)) {
+            EXACT_DYNAMIC_CACHE.delete(key);
+        } else if (EXACT_DYNAMIC_CACHE.size >= MAX_EXACT_DYNAMIC_CACHE) {
+            const oldestKey = EXACT_DYNAMIC_CACHE.keys().next().value;
+            if (oldestKey !== undefined) EXACT_DYNAMIC_CACHE.delete(oldestKey);
         }
-        return null;
+        EXACT_DYNAMIC_CACHE.set(key, val);
+    }
+
+    function translateExactOrDynamic(t) {
+        if (!t || !HAS_LATIN_RE.test(t)) return null;
+        if (EXACT_DYNAMIC_CACHE.has(t)) return EXACT_DYNAMIC_CACHE.get(t);
+        let res = translateUsageText(t);
+        if (!res) res = translateWithShortcut(t);
+        if (!res && map.has(t)) res = map.get(t);
+        if (!res) {
+            const lower = t.toLowerCase();
+            if (lowerMap.has(lower)) res = lowerMap.get(lower);
+        }
+        if (!res) {
+            for (const [regex, replacer] of DYNAMIC_RULES) {
+                if (regex.test(t)) {
+                    res = t.replace(regex, replacer);
+                    break;
+                }
+            }
+        }
+        const out = res || null;
+        if (out !== null || t.length <= 200) {
+            exactDynamicCacheSet(t, out);
+        }
+        return out;
     }
 
     // Trata texto fragmentado do DOM restrito pelo contexto do nó pai
     function translateContextualText(node, originalVal, valNorm) {
         const p = node.parentElement;
         if (!p) return null;
-        const pText = dfsParentTexts.get(p) || originalParentTexts.get(p) || p.textContent || '';
+        const pText = getParentText(p);
 
         if (/^(\d+)(s|m|h|d|w|mo|yr)$/i.test(valNorm)) {
             return valNorm.replace(/^(\d+)(s|m|h|d|w|mo|yr)$/i, (match, num, unit) => {
@@ -2155,7 +2388,7 @@
         }
         if (/^steps?$/i.test(valNorm)) {
             const gp = p.parentElement && typeof document !== 'undefined' && p.parentElement !== document.body && p.parentElement !== document.documentElement ? p.parentElement : null;
-            const gpText = gp ? (dfsParentTexts.get(gp) || originalParentTexts.get(gp) || gp.textContent || '') : '';
+            const gpText = gp ? getParentText(gp) : '';
             if (/^\d+\s*\/\s*\d+\s*steps?$/i.test(pText.trim()) || (gpText.length < 80 && /^\d+\s*\/\s*\d+\s*steps?$/i.test(gpText.trim()))) {
                 const isPlural = /^steps$/i.test(valNorm);
                 return (originalVal.startsWith(' ') ? ' ' : '') + (isPlural ? 'etapas' : 'etapa');
@@ -2163,7 +2396,7 @@
         }
         if (/^more\s+(lines?|characters?|chars?|bytes?|items?),\s*truncated for display\.?$/i.test(valNorm)) {
             const gp = p.parentElement && typeof document !== 'undefined' && p.parentElement !== document.body && p.parentElement !== document.documentElement ? p.parentElement : null;
-            const gpText = gp ? (dfsParentTexts.get(gp) || originalParentTexts.get(gp) || gp.textContent || '') : '';
+            const gpText = gp ? getParentText(gp) : '';
             const ctxText = /\d/.test(pText) ? pText : (gpText.length < 200 ? gpText : '');
             if (/\d[\d,]*\s+more\s+(?:lines?|characters?|chars?|bytes?|items?),\s*truncated for display/i.test(ctxText)) {
                 const uLow = valNorm.match(/^more\s+(\w+)/i)[1].toLowerCase();
@@ -2184,7 +2417,7 @@
         }
         if (/^(?:·\s*)?Exited with code$/i.test(valNorm)) {
             const gp = p.parentElement && typeof document !== 'undefined' && p.parentElement !== document.body && p.parentElement !== document.documentElement ? p.parentElement : null;
-            const gpText = gp ? (dfsParentTexts.get(gp) || originalParentTexts.get(gp) || gp.textContent || '') : '';
+            const gpText = gp ? getParentText(gp) : '';
             if (/Exited with code\s+-?\d+/i.test(pText) || (gpText.length < 120 && /Exited with code\s+-?\d+/i.test(gpText))) {
                 const leadDot = valNorm.startsWith('·') ? '· ' : '';
                 const trail = originalVal.endsWith(' ') ? ' ' : '';
@@ -2664,7 +2897,7 @@
             const isOne = numMatch && Number(numMatch[1]) === 1;
             return (originalVal.startsWith(' ') ? ' ' : '') + (isOne ? 'selecionado' : 'selecionados');
         }
-        if (valNorm === 'FAQ' && p.tagName === 'A' && p.parentElement && (dfsParentTexts.get(p.parentElement) || originalParentTexts.get(p.parentElement) || p.parentElement.textContent || '').match(/visiting our|em nossa|visitando nosso/i)) {
+        if (valNorm === 'FAQ' && p.tagName === 'A' && p.parentElement && getParentText(p.parentElement).match(/visiting our|em nossa|visitando nosso/i)) {
             return 'Perguntas frequentes';
         }
         if ((valNorm === 'In this case,' || valNorm === 'chunks were collapsed into one. Chunks included in this read:') && (pText.includes('chunks were collapsed into one') || pText.includes('blocos foram agrupados em um só'))) {
@@ -2690,6 +2923,152 @@
         if (valNorm === 'If that machine is a cloudtop, reach it via') {
             return 'Se essa máquina for um Cloudtop, acesse-a via' + (originalVal.endsWith(' ') ? ' ' : '');
         }
+        // JSX segmentado e termos restritos por contexto v2.36.0 / v2.37.0 (Atividades, Credenciais, busca e respostas na conversa)
+        if (valNorm === 'Feeds' && (p.closest?.('[data-testid="feeds-button"]') || p.tagName === 'H1' || p.closest?.('[role="tooltip"], [data-testid="settings-search-results"]'))) {
+            return 'Atividades';
+        }
+        if (valNorm === 'Credentials' && (p.tagName === 'H1' || p.tagName === 'H2' || p.closest?.('[data-testid="settings-search-results"]'))) {
+            return 'Credenciais';
+        }
+        const hoverCard = p.closest?.('div')?.parentElement;
+        const inHoverCard = !!hoverCard && hoverCard !== document.body && hoverCard !== document.documentElement
+            && hoverCard.children.length <= 8
+            && !!hoverCard.querySelector?.(':scope > * [data-testid="conversation-hover-card-kind"], :scope > [data-testid="conversation-hover-card-kind"]');
+        if (valNorm === 'Canceling' && (p.closest?.('[data-testid^="floating-composer-status-"], [data-testid="aux-pane-floating-composer-status"], [data-floating-composer-status="true"], [data-testid^="conversation-row-"], [data-testid^="feeds-"], [data-testid="feed"], [data-testid^="feed-"], [role="status"]') || inHoverCard)) {
+            return 'Cancelando';
+        }
+        if (valNorm === 'Unread' && (p.closest?.('[data-testid^="floating-composer-status-"], [data-testid="aux-pane-floating-composer-status"], [data-floating-composer-status="true"], [data-testid^="conversation-row-"], [data-testid^="feeds-"], [data-testid="feed"], [data-testid^="feed-"], nav, aside') || inHoverCard)) {
+            return 'Não lida';
+        }
+        if (valNorm === 'Stalled' && p.closest?.('[data-testid^="conversation-row-"], [data-testid^="sidebar-agent-row-"], nav, aside')) {
+            return 'Parado';
+        }
+        if (valNorm === 'Non-admin' && p.closest?.('[data-testid="sidebar-agents-show-item"]')) {
+            return 'Não admin';
+        }
+        if (valNorm === 'Enabling...' && (p.tagName === 'BUTTON' || p.closest?.('button, [data-testid="mcp-config-confirm"]'))) {
+            return 'Ativando...';
+        }
+        if (valNorm === 'Apply' && p.closest?.('[data-testid="plugin-theme-apply"]')) {
+            return 'Aplicar';
+        }
+        if (valNorm === 'Message' && p.classList?.contains('font-medium') && p.closest?.('[data-testid="session-message-quote-block"]')) {
+            return 'Mensagem';
+        }
+        if (/^React with\s+(.+)$/i.test(valNorm) && p.closest?.('[data-testid="session-reaction-details-toggle"]')) {
+            return 'Reagir com ' + valNorm.replace(/^React with\s+/i, '');
+        }
+        if (valNorm === 'Added' && (p.tagName === 'BUTTON' || p.closest?.('button'))) {
+            return 'Adicionado';
+        }
+        const attachBadge = p.closest?.('[data-testid^="aux-pane-floating-composer"]');
+        if (valNorm === 'Attached' && attachBadge && /^\d+\s+Attached$/i.test(norm(attachBadge.textContent || ''))) {
+            const attMatch = norm(attachBadge.textContent || '').match(/^(\d+)\s+Attached$/i);
+            return (attMatch && Number(attMatch[1]) === 1) ? ' anexado' : ' anexados';
+        }
+        if (/^(.+?)\s+\(You\)$/i.test(valNorm) && p.closest?.('[data-session-message-id], [data-testid="session-ref-hover-messages"]')) {
+            return valNorm.replace(/\s+\(You\)$/i, ' (você)');
+        }
+        if (valNorm === '.' && (pText.includes('Scan the code to open this device in Remote Control') || pText.includes('abrir este dispositivo no controle remoto'))) {
+            return '.';
+        }
+        if (p.closest?.('[data-testid="credential-modal"], [data-testid^="credential-row-"], [data-testid="delete-credential-modal"], [data-testid="credential-location-select"]')) {
+            const credScoped = {
+                'Type': 'Tipo',
+                'Key': 'Chave',
+                'Value': 'Valor',
+                'Replace': 'Substituir',
+                'Env var': 'Variável de ambiente',
+                'Query': 'Consulta',
+                'Header': 'Cabeçalho'
+            };
+            if (Object.prototype.hasOwnProperty.call(credScoped, valNorm)) return credScoped[valNorm];
+            if (p.closest?.('[data-testid="delete-credential-modal"]') && valNorm === '?') {
+                return '?';
+            }
+        }
+        if (p.closest?.('[data-testid^="feeds-"], [data-testid="feed"], [data-testid^="feed-"]') || p.parentElement?.querySelector?.('[data-testid="feed-details-expand"]')) {
+            const feedScoped = {
+                'Deliverable': 'Entrega',
+                'Working...': 'Trabalhando...',
+                'Earlier': 'Anteriores',
+                'Inspect': 'Inspecionar',
+                'Respond': 'Responder',
+                'Link': 'Link'
+            };
+            if (Object.prototype.hasOwnProperty.call(feedScoped, valNorm)) return feedScoped[valNorm];
+        }
+        const prevSecH3 = p.tagName === 'P' && p.previousElementSibling && p.previousElementSibling.tagName === 'H3'
+            ? norm(p.previousElementSibling.textContent || '') : '';
+        if (prevSecH3 === 'Subagent worker' || prevSecH3 === 'Subagente executor' ||
+            (p.parentElement?.tagName === 'P' && /^(?:Subagent worker|Subagente executor)$/.test(norm(p.parentElement.previousElementSibling?.textContent || '')))) {
+            if (valNorm === 'Worker spawned from') return 'Executor criado a partir de ';
+            if (valNorm === 'Worker') return 'Executor';
+            if (valNorm === 'spawned from') return ' criado a partir de';
+            if (valNorm === '.') return '.';
+        }
+        if (/^(?:Reset|Redefinir)\s*\(\d+\s+(?:cleared|limpo|limpos)\)$/i.test(pText.trim())) {
+            if (valNorm === 'Reset (') return 'Redefinir (';
+            if (valNorm === 'cleared)') {
+                const m = pText.trim().match(/(\d+)\s+(?:cleared|limpo|limpos)\)$/i);
+                const isOne = m && Number(m[1]) === 1;
+                return (originalVal.startsWith(' ') ? ' ' : '') + (isOne ? 'limpo)' : 'limpos)');
+            }
+        }
+        if (valNorm === 'Show all (' && /^(?:Show all|Mostrar tudo)\s*\(\d+\)$/i.test(pText.trim())) {
+            return 'Mostrar tudo (';
+        }
+        if (/^(?:Restore|Restaurar)\s+\d+\s+(?:cleared|limpo|limpos)$/i.test(pText.trim()) && valNorm === 'cleared') {
+            const m = pText.trim().match(/^(?:Restore|Restaurar)\s+(\d+)/i);
+            const isOne = m && Number(m[1]) === 1;
+            return (originalVal.startsWith(' ') ? ' ' : '') + (isOne ? 'limpo' : 'limpos');
+        }
+        if (valNorm === 'Hide non-admin (' && p.getAttribute?.('data-testid') === 'agents-hide-non-admin-btn') {
+            return 'Ocultar não administradores (';
+        }
+        if (p.getAttribute?.('data-testid') === 'agents-show-all-btn') {
+            if (valNorm === 'Show all (') return 'Mostrar tudo (';
+            if (valNorm === 'hidden)') {
+                const m = pText.trim().match(/(\d+)\s+(?:hidden|oculto|ocultos)\)$/i);
+                const isOne = m && Number(m[1]) === 1;
+                return (originalVal.startsWith(' ') ? ' ' : '') + (isOne ? 'oculto)' : 'ocultos)');
+            }
+        }
+        if (p.getAttribute?.('data-testid') === 'settings-search-empty') {
+            if (/^No settings match\s*[“"]$/i.test(valNorm)) return 'Nenhuma configuração corresponde a "';
+            if (originalVal === '\u201d') {
+                node.nodeValue = '"';
+                translatedValues.set(node, '"');
+                edgeSpacedBase.delete(node);
+                return null;
+            }
+            if (originalVal === '"') return '"';
+        }
+        if (p.getAttribute?.('data-testid') === 'agent-remote-session-search-empty') {
+            if (/^No messages matching\s*[“"]$/i.test(valNorm)) return 'Nenhuma mensagem corresponde a "';
+            if (originalVal === '\u201d') {
+                node.nodeValue = '"';
+                translatedValues.set(node, '"');
+                edgeSpacedBase.delete(node);
+                return null;
+            }
+            if (originalVal === '"') return '"';
+            if (valNorm === 'in loaded messages.') return (originalVal.startsWith(' ') ? ' ' : '') + 'nas mensagens carregadas.';
+            if (valNorm === '.') return '.';
+        }
+        if (p.closest?.('[data-testid="agent-remote-session-search-older-banner"]')) {
+            const cntMatch = pText.match(/(?:Searching|Pesquisando em)\s+(\d+)\b/i);
+            const isOne = cntMatch && Number(cntMatch[1]) === 1;
+            if (valNorm === 'loaded') return isOne ? ' mensagem' : ' mensagens';
+            if (valNorm === 'message' || valNorm === 'messages') return isOne ? 'carregada' : 'carregadas';
+            if (/^loaded\s+messages?\s*[—–-]\s*older history available$/i.test(valNorm)) {
+                return (originalVal.startsWith(' ') ? ' ' : '') + (/^loaded\s+message\b/i.test(valNorm) ? 'mensagem carregada' : 'mensagens carregadas') + ' — histórico mais antigo disponível';
+            }
+            if (/^messages?\s*[—–-]\s*older history available$/i.test(valNorm)) {
+                return (originalVal.startsWith(' ') ? ' ' : '') + (/^message\b/i.test(valNorm) ? 'mensagem' : 'mensagens') + ' — histórico mais antigo disponível';
+            }
+            if (/^[—–-]\s*older history available$/i.test(valNorm)) return (originalVal.startsWith(' ') ? ' ' : '') + '— histórico mais antigo disponível';
+        }
         return null;
     }
 
@@ -2709,7 +3088,15 @@
         'Eye': ['Olho'],
         'Flask': ['Frasco'],
         'Radar': ['Radar'],
-        'Bot': ['Bot']
+        'Bot': ['Bot'],
+        'Alert': ['Alerta'],
+        'Diff': ['Diff'],
+        'Rocket': ['Foguete'],
+        'Bug': ['Bug'],
+        'Idea': ['Ideia'],
+        'Bolt': ['Raio'],
+        'Package': ['Pacote'],
+        'Document': ['Documento']
     };
     const COORDINATOR_COLOR_LABELS = {
         'Blue': ['Azul'],
@@ -2744,9 +3131,10 @@
     function findSidecarDetailsModal(el) {
         const startEl = el && el.nodeType === Node.ELEMENT_NODE ? el : (el && el.parentElement) || null;
         if (!startEl) return null;
-        const hasSidecarMarkers = (node) => {
-            const txt = node.textContent || '';
-            return txt.length > 0 && txt.length < 4000 && (
+        const checkSidecarMarkers = (node) => {
+            const txt = readBoundedTextRaw(node, 4000, 160, 48);
+            if (txt === null) return null;
+            return txt.length > 0 && (
                 txt.includes('Side Pane UI Available') ||
                 txt.includes('Interface do painel lateral disponível') ||
                 txt.includes('Host Endpoint') ||
@@ -2757,14 +3145,17 @@
         };
         const dialog = typeof startEl.closest === 'function' ? startEl.closest('[role="dialog"], [aria-modal="true"]') : null;
         if (dialog) {
-            return hasSidecarMarkers(dialog) ? dialog : null;
+            return checkSidecarMarkers(dialog) === true ? dialog : null;
         }
         let cur = startEl;
         for (let depth = 0; cur && depth < 10 && typeof document !== 'undefined' && cur !== document.body && cur !== document.documentElement; depth++, cur = cur.parentElement) {
+            const hit = checkSidecarMarkers(cur);
+            // O contêiner já ultrapassou o limite de tamanho do diálogo; subir mais só aumentaria, então interrompe a busca
+            if (hit === null) break;
             if (typeof cur.querySelector === 'function' && cur.querySelector('[role="dialog"], [aria-modal="true"]')) {
                 return null;
             }
-            if (hasSidecarMarkers(cur)) {
+            if (hit) {
                 return cur;
             }
         }
@@ -2841,9 +3232,9 @@
                     return true;
                 }
             }
-            const pText = dfsParentTexts.get(el) || originalParentTexts.get(el) || el.textContent || '';
+            const pText = getParentText(el);
             const gp = el.parentElement && el.parentElement !== document.body && el.parentElement !== document.documentElement ? el.parentElement : null;
-            const gpText = gp ? (dfsParentTexts.get(gp) || originalParentTexts.get(gp) || gp.textContent || '') : '';
+            const gpText = gp ? getParentText(gp) : '';
             const sentText = (pText.length < 300 ? pText : '') + '\n' + (gpText.length < 300 ? gpText : '');
             if (/Stream and control|Transmitir e controlar/i.test(sentText) && /directly in the side pane|diretamente no painel lateral/i.test(sentText)) {
                 if (low !== 'stream and control' && low !== 'transmitir e controlar' && !low.startsWith('directly in the side pane') && !low.startsWith('diretamente no painel lateral')) {
@@ -2899,13 +3290,23 @@
         return false;
     }
 
-    function translateElementAttributes(node) {
-        if (!node || node.nodeType !== Node.ELEMENT_NODE) return;
+    function translateElementAttributes(node, skipIsolationCheck = false, onlyAttrs = null) {
+        if (!node || node.nodeType !== Node.ELEMENT_NODE || typeof node.getAttribute !== 'function') return;
         const tag = node.tagName.toUpperCase();
-        if (SKIP_TAGS.includes(tag)) return;
-        if (isCodeOrEditor(node, true)) return;
-        const inSwarmEl = isSwarmUiContext(node);
-        for (const attr of ['placeholder', 'title', 'aria-label']) {
+        if (SKIP_TAGS.has(tag)) return;
+        const attrs = onlyAttrs || TRANSLATABLE_ATTRS;
+        let hasAny = false;
+        for (const attr of attrs) {
+            if (node.getAttribute(attr)) {
+                hasAny = true;
+                break;
+            }
+        }
+        if (!hasAny) return;
+        if (!skipIsolationCheck && isCodeOrEditor(node, true)) return;
+        let inSwarmEl;
+        const getInSwarmEl = () => (inSwarmEl !== undefined ? inSwarmEl : (inSwarmEl = isSwarmUiContext(node)));
+        for (const attr of attrs) {
             const v = node.getAttribute(attr);
             if (v) {
                 const t = norm(v);
@@ -2916,7 +3317,7 @@
                     }
                 }
                 let newAttr = translatePermissionChoice(v);
-                if (!newAttr && inSwarmEl && Object.prototype.hasOwnProperty.call(SCOPED_SWARM_MAP, t)) {
+                if (!newAttr && Object.prototype.hasOwnProperty.call(SCOPED_SWARM_MAP, t) && getInSwarmEl()) {
                     newAttr = SCOPED_SWARM_MAP[t][0];
                 }
                 if (!newAttr && attr === 'aria-label') {
@@ -2930,7 +3331,21 @@
                         newAttr = COORDINATOR_ICON_LABELS[t][0];
                     } else if (testId.startsWith('coordinator-color-option-') && Object.prototype.hasOwnProperty.call(COORDINATOR_COLOR_LABELS, t)) {
                         newAttr = COORDINATOR_COLOR_LABELS[t][0];
+                    } else if (testId === 'chat-composer-attachment-remove' && /^Remove\s+(.+)$/i.test(t)) {
+                        newAttr = 'Remover ' + t.replace(/^Remove\s+/i, '');
+                    } else if (testId.startsWith('credential-rotate-')) {
+                        if (/^Configure\s+(.+)$/i.test(t)) newAttr = 'Configurar ' + t.replace(/^Configure\s+/i, '');
+                        else if (/^Replace\s+(.+)$/i.test(t)) newAttr = 'Substituir ' + t.replace(/^Replace\s+/i, '');
+                    } else if (testId.startsWith('credential-delete-') && /^Delete\s+(.+)$/i.test(t)) {
+                        newAttr = 'Excluir ' + t.replace(/^Delete\s+/i, '');
+                    } else if (testId === 'plugin-theme-apply') {
+                        if (/^Apply\s+(.+)$/i.test(t)) newAttr = 'Aplicar ' + t.replace(/^Apply\s+/i, '');
+                        else if (/^Adding\s+(.+)$/i.test(t)) newAttr = 'Adicionando ' + t.replace(/^Adding\s+/i, '');
+                        else if (/^Enabling\s+(.+)$/i.test(t)) newAttr = 'Ativando ' + t.replace(/^Enabling\s+/i, '');
                     }
+                }
+                if (!newAttr) {
+                    newAttr = translateInstallScopeHint(t);
                 }
                 if (!newAttr) {
                     if (isFilePathOrUri(t)) continue;
@@ -2949,11 +3364,17 @@
                         }
                     }
                 }
-                if (!newAttr && inSwarmEl) {
+                if (!newAttr && getInSwarmEl()) {
                     newAttr = translateSwarmComposite(v);
                 }
                 newAttr = keepSourceEllipsis(v, newAttr);
                 if (newAttr && newAttr !== v) {
+                    let attrMap = translatedAttrValues.get(node);
+                    if (!attrMap) {
+                        attrMap = Object.create(null);
+                        translatedAttrValues.set(node, attrMap);
+                    }
+                    attrMap[attr] = newAttr;
                     node.setAttribute(attr, newAttr);
                     if (attr === 'placeholder' && 'placeholder' in node && node.placeholder !== newAttr) {
                         node.placeholder = newAttr;
@@ -3223,34 +3644,41 @@
         return USER_NAME_SLOTS.some(([before, after]) => isFragmentNode(prev, before) && isFragmentNode(next, after));
     }
 
-    function translateNode(node) {
+    function translateNode(node, ancestorChecked = false) {
         try {
             if (!node) return;
             if (isSubframeWindow() && !isBuiltInSidecarDocument()) return;
 
             if (node.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
-                if (node.host && isCodeOrEditor(node.host)) return;
-                for (const child of node.childNodes) translateNode(child);
+                if (!ancestorChecked && node.host && isCodeOrEditor(node.host)) return;
+                for (const child of node.childNodes) translateNode(child, true);
                 return;
             }
 
             if (node.nodeType === Node.ELEMENT_NODE) {
                 const tag = node.tagName.toUpperCase();
-                if (SKIP_TAGS.includes(tag)) return;
-                // Traduz atributos: placeholder, title, aria-label (elementos isolados e controles internos já são interceptados em translateElementAttributes)
-                translateElementAttributes(node);
-
-                if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-                if (tag === 'OPTION' && !node.hasAttribute('value')) return;
-                if (isCodeOrEditor(node) || node.isContentEditable) {
+                if (SKIP_TAGS.has(tag)) return;
+                if (tag === 'INPUT' || tag === 'TEXTAREA') {
+                    translateElementAttributes(node, false);
+                    return;
+                }
+                if (tag === 'OPTION' && !node.hasAttribute('value')) {
+                    translateElementAttributes(node, false);
+                    return;
+                }
+                const isolated = ancestorChecked ? isElementSelfIsolated(node) : isCodeOrEditor(node);
+                if (isolated || node.isContentEditable) {
                     if (!node.isContentEditable) translateIsolatedToolCallChrome(node);
                     return;
                 }
                 if (node.classList && (node.classList.contains('monaco-editor') || node.classList.contains('terminal') || node.classList.contains('xterm'))) return;
+                // Traduz atributos: placeholder, title, aria-label (checagem de isolamento já feita acima)
+                translateElementAttributes(node, true);
 
-                // Trata o nó composto "Show <N> more..." no rodapé de FastPick / listas (incluindo badge filho como <span>Show 5</span> more...)
-                const elText = node.textContent ? node.textContent.trim() : '';
-                if (/^Show\s+\d+\s+more(?:\.\.\.|…)?$/i.test(elText)) {
+                // Leitura limitada de texto curto: evita concatenar textContent da árvore inteira em body ou conversas muito longas
+                const rawBounded = readBoundedText(node, 500, 32);
+                const elText = rawBounded ? rawBounded.trim() : '';
+                if (elText && /^Show\s+\d+\s+more(?:\.\.\.|…)?$/i.test(elText)) {
                     const textChildren = Array.from(node.childNodes).filter(c => c.nodeType === Node.TEXT_NODE);
                     if (textChildren.length === 1 && node.childNodes.length === 1) {
                         const m = elText.match(/^Show\s+(\d+)\s+more(\.\.\.|…)?$/i);
@@ -3324,7 +3752,7 @@
                 }
 
                 // Trata nós de texto divididos de boas-vindas "Get Anything Done with <AppName>"
-                if (/^Get Anything Done with\s+(.+)$/i.test(elText)) {
+                if (elText && /^Get Anything Done with\s+(.+)$/i.test(elText)) {
                     const textChildren = Array.from(node.childNodes).filter(c => c.nodeType === Node.TEXT_NODE);
                     if (textChildren.length >= 2 && norm(textChildren[0].nodeValue) === 'Get Anything Done with') {
                         textChildren[0].nodeValue = 'Faça tudo com ';
@@ -3333,7 +3761,7 @@
                 }
 
                 // Trata nós de texto divididos "Available for <projectId> project"
-                if (/^Available for\s+.+?\s+project$/i.test(elText)) {
+                if (elText && /^Available for\s+.+?\s+project$/i.test(elText)) {
                     const textChildren = Array.from(node.childNodes).filter(c => c.nodeType === Node.TEXT_NODE);
                     for (const tc of textChildren) {
                         const n = norm(tc.nodeValue);
@@ -3348,7 +3776,7 @@
                 }
 
                 // Trata a introdução do painel lateral do plugin "Stream and control <pluginName> directly in the side pane."
-                if (/^(?:Stream and control|Transmitir e controlar)\s+.+?\s+(?:directly in the side pane|diretamente no painel lateral)\.?$/i.test(elText)) {
+                if (elText && /^(?:Stream and control|Transmitir e controlar)\s+.+?\s+(?:directly in the side pane|diretamente no painel lateral)\.?$/i.test(elText)) {
                     const modal = findSidecarDetailsModal(node);
                     for (const c of Array.from(node.childNodes)) {
                         if (c.nodeType === Node.TEXT_NODE) {
@@ -3373,28 +3801,31 @@
                     }
                 }
 
-                const elChildrenCount = node.children ? node.children.length : Array.from(node.childNodes || []).filter(c => c.nodeType === Node.ELEMENT_NODE).length;
-                if (elChildrenCount === 0 && node.childNodes.length > 1) {
-                    const truncZh = translateTruncatedNotice(norm(elText));
-                    if (truncZh && replaceElementTextNodes(node, truncZh)) {
-                        return;
+                if (elText && node.childNodes.length > 1) {
+                    const elChildrenCount = typeof node.childElementCount === 'number'
+                        ? node.childElementCount
+                        : (node.children ? node.children.length : Array.from(node.childNodes || []).filter(c => c.nodeType === Node.ELEMENT_NODE).length);
+                    if (elChildrenCount === 0) {
+                        const truncZh = translateTruncatedNotice(norm(elText));
+                        if (truncZh && replaceElementTextNodes(node, truncZh)) {
+                            return;
+                        }
                     }
                 }
 
                 if (node.shadowRoot) {
                     observeRoot(node.shadowRoot);
-                    translateNode(node.shadowRoot);
+                    translateNode(node.shadowRoot, true);
                 }
                 const useParentSnapshot = node.childNodes.length > 1;
                 if (useParentSnapshot) {
-                    const rawPText = node.textContent || '';
-                    dfsParentTexts.set(node, rawPText);
-                    if (!originalParentTexts.has(node)) {
-                        originalParentTexts.set(node, rawPText);
+                    dfsParentTexts.set(node, rawBounded);
+                    if (rawBounded && !originalParentTexts.has(node)) {
+                        originalParentTexts.set(node, rawBounded);
                     }
                 }
                 try {
-                    for (const child of node.childNodes) translateNode(child);
+                    for (const child of node.childNodes) translateNode(child, true);
                     // Avalia os espaços entre os filhos após traduzir todos: ao passar pelo espaço, o nó seguinte ainda não havia sido traduzido.
                     for (const child of node.childNodes) {
                         if (isCjkGap(child)) refreshCjkGap(child);
@@ -3405,7 +3836,7 @@
                 }
 
             } else if (node.nodeType === Node.TEXT_NODE) {
-                if (isCodeOrEditor(node)) {
+                if (!ancestorChecked && isCodeOrEditor(node)) {
                     if (node.parentElement && !node.parentElement.isContentEditable) {
                         translateIsolatedToolCallChrome(node.parentElement);
                     }
@@ -3415,7 +3846,8 @@
                 let originalVal = node.nodeValue;
                 // O React reescreveu este nó (conteúdo diferente do último gravado por este motor): descarta registros anteriores de tradução e bordas
                 // para não reutilizá-los por engano (ex.: se o nó passar a ser conteúdo do usuário ou nome de ícone).
-                if (translatedValues.has(node) && translatedValues.get(node) !== originalVal) {
+                const cachedValue = translatedValues.get(node);
+                if (cachedValue !== undefined && cachedValue !== originalVal) {
                     translatedValues.delete(node);
                     edgeSpacedBase.delete(node);
                 }
@@ -3428,7 +3860,15 @@
                 }
                 if (!originalVal || originalVal.trim().length < 1) return;
 
-                if (translatedValues.get(node) !== originalVal) {
+                // Já traduzido sem alterações (libera apenas "Novo", que pode ser reavaliado após atraso de role=menu/swarm) ou já confirmado sem tradução: saída rápida O(1)
+                if (cachedValue === originalVal) {
+                    const newDefaultLabel = map.get('New');
+                    if (originalVal !== newDefaultLabel && norm(originalVal) !== newDefaultLabel) return;
+                } else if (unchangedTextValues.get(node) === originalVal) {
+                    return;
+                }
+
+                if (cachedValue !== originalVal) {
                     const permChoiceTrans = translatePermissionChoice(originalVal);
                     if (permChoiceTrans && permChoiceTrans !== originalVal) {
                         translatedValues.set(node, permChoiceTrans);
@@ -3437,8 +3877,15 @@
                     }
                 }
 
+                const installScopeTrans = translateInstallScopeHint(originalVal);
+                if (installScopeTrans && installScopeTrans !== originalVal) {
+                    translatedValues.set(node, installScopeTrans);
+                    node.nodeValue = installScopeTrans;
+                    return;
+                }
+
                 // Trata texto segmentado "Show ", num, " more..." (ou badge filho "Show <N>") no rodapé de FastPick / listas
-                const parentText = node.parentElement && node.parentElement.textContent ? node.parentElement.textContent.trim() : '';
+                const parentText = node.parentElement ? getParentText(node.parentElement).trim() : '';
                 if (isFilePathOrUri(originalVal.trim()) || isFilePathOrUri(parentText)) return;
                 if (parentText && (
                     /^(?:Show\s+\d+\s+more|Mostrar\s+mais\s+\d+(?:\s+more)?)(?:\.\.\.|…)?$/i.test(parentText) ||
@@ -3459,7 +3906,7 @@
                 const showNumBadgeMatch = parentText && originalVal.trim().match(/^Show\s+(\d+)$/i);
                 if (showNumBadgeMatch && /^Show\s+\d+$/i.test(parentText)) {
                     const gp = node.parentElement.parentElement;
-                    const gpText = gp ? (dfsParentTexts.get(gp) || originalParentTexts.get(gp) || (gp.textContent ? gp.textContent.trim() : '')) : '';
+                    const gpText = gp ? getParentText(gp).trim() : '';
                     if (/^Show\s+\d+\s+more(?:\.\.\.|…)?$/i.test(gpText) || (gp && gp.getAttribute && gp.getAttribute('value')?.startsWith('fastpick-show-more:'))) {
                         const lead = originalVal.match(/^\s*/)[0];
                         const trail = originalVal.match(/\s*$/)[0];
@@ -3481,7 +3928,6 @@
 
                 const valNorm = norm(originalVal);
                 if (isSlashCommandNameNode(node, valNorm) || isSidebarPluginNameNode(node, valNorm)) return;
-                const cachedValue = translatedValues.get(node);
                 if ((valNorm === 'New' || (cachedValue === originalVal && valNorm === map.get('New'))) && isModelMenuText(node)) {
                     if (originalVal !== 'Novo') {
                         translatedValues.set(node, 'Novo');
@@ -3522,19 +3968,33 @@
                 }
 
                 let newVal = originalVal;
-                const inSwarmText = isSwarmUiContext(node.parentElement);
-                const scopedSwarmHit = (inSwarmText && Object.prototype.hasOwnProperty.call(SCOPED_SWARM_MAP, valNorm))
+                let inSwarmText;
+                const getInSwarmText = () => (inSwarmText !== undefined ? inSwarmText : (inSwarmText = isSwarmUiContext(node.parentElement)));
+                const scopedSwarmHit = (Object.prototype.hasOwnProperty.call(SCOPED_SWARM_MAP, valNorm) && getInSwarmText())
                     ? SCOPED_SWARM_MAP[valNorm][0]
                     : null;
                 let scopedFilesChangedHit = null;
-                if (scopedSwarmHit === null && /^files?\s+changed$/i.test(valNorm) && node.parentElement) {
+                if (scopedSwarmHit === null && node.parentElement) {
                     const p = node.parentElement;
-                    const pText = dfsParentTexts.get(p) || originalParentTexts.get(p) || p.textContent || '';
-                    const gp = p.parentElement && typeof document !== 'undefined' && p.parentElement !== document.body && p.parentElement !== document.documentElement ? p.parentElement : null;
-                    const gpText = gp ? (dfsParentTexts.get(gp) || originalParentTexts.get(gp) || gp.textContent || '') : '';
-                    if (/^\d+\s*files?\s+changed\b/i.test(pText.trim()) || (gpText.length < 120 && /^\d+\s*files?\s+changed\b/i.test(gpText.trim()))) {
-                        const isSingleFile = /^file\s+changed$/i.test(valNorm);
-                        scopedFilesChangedHit = (originalVal.startsWith(' ') ? ' ' : '') + (isSingleFile ? 'arquivo alterado' : 'arquivos alterados');
+                    const pText = getParentText(p);
+                    if (/^files?\s+changed$/i.test(valNorm)) {
+                        const gp = p.parentElement && typeof document !== 'undefined' && p.parentElement !== document.body && p.parentElement !== document.documentElement ? p.parentElement : null;
+                        const gpText = gp ? getParentText(gp) : '';
+                        if (/^\d+\s*files?\s+changed\b/i.test(pText.trim()) || (gpText.length < 120 && /^\d+\s*files?\s+changed\b/i.test(gpText.trim()))) {
+                            const isSingleFile = /^file\s+changed$/i.test(valNorm);
+                            scopedFilesChangedHit = (originalVal.startsWith(' ') ? ' ' : '') + (isSingleFile ? 'arquivo alterado' : 'arquivos alterados');
+                        }
+                    } else if (valNorm === 'Searching' && p.closest?.('[data-testid="agent-remote-session-search-older-banner"]')) {
+                        scopedFilesChangedHit = 'Pesquisando em ';
+                    } else if (valNorm === 'Restore' && /^(?:Restore|Restaurar)\s+\d+\s+(?:cleared|limpo|limpos)$/i.test(pText.trim())) {
+                        scopedFilesChangedHit = 'Restaurar ';
+                    } else if (/^Comments?$/i.test(valNorm) && p.closest?.('[data-testid="aux-pane-floating-composer-comment-badge"]')) {
+                        scopedFilesChangedHit = /^Comment$/i.test(valNorm) ? ' comentário' : ' comentários';
+                    } else if (/^\d+\s+Comments?$/i.test(valNorm) && p.closest?.('[data-testid="aux-pane-floating-composer-comment-badge"]')) {
+                        scopedFilesChangedHit = valNorm.replace(/^(\d+)\s+Comments?$/i, (_, n) => n + (Number(n) === 1 ? ' comentário' : ' comentários'));
+                    } else if (p.getAttribute?.('data-testid') === 'chat-mention-section-header') {
+                        if (valNorm === 'People') scopedFilesChangedHit = 'Pessoas';
+                        else if (valNorm === 'Agents') scopedFilesChangedHit = 'Agentes';
                     }
                 }
                 const commonTrans = scopedSwarmHit !== null
@@ -3550,11 +4010,11 @@
                         newVal = ctxTrans;
                         appliedDynamicOrDict = true;
                     } else {
-                        const swarmComp = inSwarmText ? translateSwarmComposite(originalVal) : null;
+                        const swarmComp = (HAS_LATIN_RE.test(valNorm) && getInSwarmText()) ? translateSwarmComposite(originalVal) : null;
                         if (swarmComp !== null) {
                             newVal = swarmComp;
                             appliedDynamicOrDict = true;
-                        } else if (valNorm.length > 15 && valNorm.includes(' ') && longMissCache.get(node) !== valNorm) {
+                        } else if (valNorm.length > 15 && valNorm.includes(' ') && HAS_LATIN_RE.test(valNorm) && longMissCache.get(node) !== valNorm) {
                             // Substituição deslizante de frases longas e correspondência inteligente para truncamento no final
                             const isTruncated = valNorm.endsWith('...') && valNorm.length >= 35;
                             const cleanVal = isTruncated ? valNorm.slice(0, -3).trim().toLowerCase() : '';
@@ -3609,7 +4069,8 @@
                 if (newVal !== originalVal) {
                     const p = node.parentElement;
                     if (p && !originalParentTexts.has(p)) {
-                        originalParentTexts.set(p, p.textContent || '');
+                        const snap = getParentText(p);
+                        if (snap) originalParentTexts.set(p, snap);
                     }
                     unchangedTextValues.delete(node);
                     translatedValues.set(node, newVal);
@@ -3622,9 +4083,18 @@
     }
 
     const pendingNodes = new Set();
-    const pendingAttrNodes = new Set();
+    const pendingAttrNodes = new Map();
     const pendingMenuRefreshTargets = new Set();
     let flushScheduled = false;
+
+    function hasAncestorInSet(node, nodeSet) {
+        let p = node && (node.parentElement || (node.parentNode && node.parentNode.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? node.parentNode : null));
+        while (p) {
+            if (nodeSet.has(p)) return true;
+            p = p.parentElement || (p.parentNode && p.parentNode.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? p.parentNode : null);
+        }
+        return false;
+    }
 
     function invalidateChildTextCaches(target) {
         if (!target || !target.childNodes) return;
@@ -3637,8 +4107,8 @@
 
     function flushPendingTranslations() {
         flushScheduled = false;
-        const attrNodes = Array.from(pendingAttrNodes);
-        const nodes = Array.from(pendingNodes);
+        const attrEntries = Array.from(pendingAttrNodes.entries());
+        const rawNodes = Array.from(pendingNodes);
         const menuTargets = Array.from(pendingMenuRefreshTargets);
         pendingAttrNodes.clear();
         pendingNodes.clear();
@@ -3654,10 +4124,15 @@
             }
         }
 
+        // Poda de ancestrais no DOM: se o pai/ancestral já estiver no mesmo lote pendente, descarta os descendentes para evitar recursão duplicada
+        const rawNodeSet = new Set(rawNodes);
+        const nodes = rawNodes.length > 1
+            ? rawNodes.filter(n => !hasAncestorInSet(n, rawNodeSet))
+            : rawNodes;
         const queuedSet = new Set(nodes);
-        for (const n of attrNodes) {
-            if (!queuedSet.has(n)) {
-                try { translateElementAttributes(n); } catch (e) {}
+        for (const [n, attrSet] of attrEntries) {
+            if (!queuedSet.has(n) && !hasAncestorInSet(n, queuedSet)) {
+                try { translateElementAttributes(n, false, attrSet); } catch (e) {}
             }
         }
         for (const n of nodes) {
@@ -3700,8 +4175,17 @@
                 if (m.attributeName === 'role' || m.attributeName === 'aria-labelledby') {
                     invalidateChildTextCaches(m.target);
                     pendingNodes.add(m.target);
-                } else {
-                    pendingAttrNodes.add(m.target);
+                } else if (m.attributeName) {
+                    const lastAttrs = translatedAttrValues.get(m.target);
+                    const curVal = m.target.getAttribute ? m.target.getAttribute(m.attributeName) : null;
+                    if (!lastAttrs || lastAttrs[m.attributeName] !== curVal) {
+                        let attrSet = pendingAttrNodes.get(m.target);
+                        if (!attrSet) {
+                            attrSet = new Set();
+                            pendingAttrNodes.set(m.target, attrSet);
+                        }
+                        attrSet.add(m.attributeName);
+                    }
                 }
                 if (m.attributeName === 'aria-label' || m.attributeName === 'aria-labelledby') {
                     pendingMenuRefreshTargets.add(m.target);
