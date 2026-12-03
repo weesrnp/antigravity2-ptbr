@@ -15,15 +15,25 @@
 
 Tradução da interface do Antigravity 2.0 (editor de código com agentes de IA, do Google) para português do Brasil. Um script em Node.js, sem dependências externas, aplica a tradução diretamente no `resources/app.asar` do aplicativo. Antes de alterar qualquer coisa, ele salva uma cópia do arquivo original (`app.asar.bak`) para que você possa restaurar o inglês quando quiser.
 
-> **Projeto comunitário e não oficial.** Sem vínculo com o Google. Esta é a adaptação pt-BR do [qqxpee/antigravity2-cn](https://github.com/qqxpee/antigravity2-cn), sem o recurso de proxy nem o suporte ao chinês tradicional do projeto original.
+> **Projeto comunitário e não oficial.** Sem vínculo com o Google.
 
 Compatível com o Antigravity 2.37.0+ (testado no Windows).
+
+## Novidades da versão 2.37.0
+
+- Interface atualizada para o Antigravity 2.36 e 2.37, chegando a 5.603 entradas traduzidas e cobertura completa das 117 descrições de plugins e servidores MCP do catálogo local.
+- Novas regras dinâmicas para automações remotas, feed de revisão de entregas, segredos de rede, variáveis de ambiente, reações, menções e escopo de instalação global.
+- Reaplicação automática da tradução após atualizações internas do Antigravity no Windows, sem deixar processo residente nem mexer na inicialização do sistema.
+- Leitura de DOM e cache otimizados para manter a interface responsiva em conversas muito longas.
+- Ao reiniciar o Antigravity no Windows depois da instalação, o aplicativo passa a usar a própria pasta de instalação como diretório de trabalho, evitando travar a pasta do instalador.
+
+Se você já usava uma versão anterior da tradução, baixe a release mais recente (ou rode `git pull`), feche o Antigravity por completo e execute o instalador outra vez. O backup original (`app.asar.bak`) continua preservado.
 
 ## Instalar
 
 Requisito: [Node.js](https://nodejs.org) (versão LTS).
 
-1. Baixe o projeto (**Code** → **Download ZIP** e extraia) ou clone com `git clone`.
+1. Baixe a versão mais recente na página de [Releases](https://github.com/weesrnp/antigravity2-ptbr/releases/latest) (ou em **Code** → **Download ZIP**) e extraia a pasta, ou clone com `git clone`.
 2. Feche o Antigravity por completo.
 3. Rode o instalador do seu sistema:
 
