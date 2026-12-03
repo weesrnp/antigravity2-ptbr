@@ -47,7 +47,21 @@ function parseArgs(argv) {
     let launchApp = false;
     let installDir = null;
     let brandTitle = null;
+    let afterUpdate = false;
+    let parentPid = null;
+    let preAsar = null;
+    let installerPath = null;
+    let relaunch = false;
+    let timeoutMs = 300000;
+    let pollMs = 500;
     const passthrough = [];
+
+    const readValue = (flag, idx) => {
+        if (idx + 1 >= argv.length || !argv[idx + 1] || argv[idx + 1].startsWith('--')) {
+            throw new Error(`${flag} exige um valor válido!`);
+        }
+        return argv[idx + 1];
+    };
 
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
@@ -55,6 +69,26 @@ function parseArgs(argv) {
             fix = true;
         } else if (arg === '--launch') {
             launchApp = true;
+        } else if (arg === '--after-update') {
+            afterUpdate = true;
+        } else if (arg === '--relaunch') {
+            relaunch = true;
+        } else if (arg === '--parent-pid') {
+            const val = Number.parseInt(readValue('--parent-pid', i++), 10);
+            if (!Number.isInteger(val) || val <= 0) throw new Error('--parent-pid deve ser um inteiro positivo!');
+            parentPid = val;
+        } else if (arg === '--pre-asar') {
+            preAsar = readValue('--pre-asar', i++);
+        } else if (arg === '--installer') {
+            installerPath = readValue('--installer', i++);
+        } else if (arg === '--timeout-ms') {
+            const val = Number.parseInt(readValue('--timeout-ms', i++), 10);
+            if (!Number.isInteger(val) || val <= 0) throw new Error('--timeout-ms deve ser um inteiro positivo!');
+            timeoutMs = val;
+        } else if (arg === '--poll-ms') {
+            const val = Number.parseInt(readValue('--poll-ms', i++), 10);
+            if (!Number.isInteger(val) || val < 50) throw new Error('--poll-ms deve ser um inteiro >= 50!');
+            pollMs = val;
         } else if (arg === '--huifu') {
             throw new Error('ensure_localized.js não aceita o parâmetro --huifu; para desinstalar e restaurar o original em inglês, execute localization_engine.js --huifu.');
         } else if (arg === '--install-dir') {
@@ -90,7 +124,20 @@ function parseArgs(argv) {
         brandTitle = normalizedBrand;
     }
 
-    return { fix, launch: launchApp, installDir, brandTitle, passthrough };
+    return {
+        fix,
+        launch: launchApp,
+        installDir,
+        brandTitle,
+        afterUpdate,
+        parentPid,
+        preAsar,
+        installerPath,
+        relaunch,
+        timeoutMs,
+        pollMs,
+        passthrough
+    };
 }
 
 function normalizeInstallDir(rawDir) {
@@ -153,7 +200,7 @@ function detectInstallDir(manualDir, execFileSyncFn = child_process.execFileSync
             const out = execFileSyncFn(
                 'cmd',
                 ['/d', '/u', '/c', `reg query "${root}" /s /f Antigravity /d`],
-                { encoding: 'utf16le', stdio: 'pipe', timeout: 5000 }
+                { encoding: 'utf16le', stdio: 'pipe', timeout: 5000, windowsHide: true }
             );
             for (const line of String(out || '').split(/\r?\n/)) {
                 const m = line.match(/^\s*(InstallLocation|DisplayIcon)\s+REG_\w+\s+(.+)$/i);
@@ -180,7 +227,7 @@ function queryTasklistHasAntigravity(execFileSyncFn) {
         const out = execFileSyncFn(
             'tasklist',
             ['/fi', 'imagename eq Antigravity.exe', '/nh'],
-            { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000 }
+            { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000, windowsHide: true }
         );
         return String(out || '').toLowerCase().includes('antigravity.exe');
     } catch (e) {
@@ -202,7 +249,7 @@ function isRunning(installDir, execFileSyncFn = child_process.execFileSync) {
                 '-Command',
                 "Get-CimInstance Win32_Process -Filter \"Name='Antigravity.exe'\" | ForEach-Object { if ($_.ExecutablePath) { $_.ExecutablePath } else { '__EMPTY_PATH__' } }"
             ],
-            { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 8000 }
+            { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 8000, windowsHide: true }
         );
     } catch (e) {
         throw new Error(`Antigravity.exe está em execução, mas não foi possível consultar o caminho do processo; operação cancelada para evitar corromper arquivos: ${e.message}`);
@@ -259,6 +306,8 @@ function saveLocalizationPref(installDir, pref) {
         }
         data[path.resolve(installDir).toLowerCase()] = {
             brandTitle: String(pref.brandTitle || 'english'),
+            repoRoot: ROOT,
+            nodePath: process.execPath,
             updatedAt: new Date().toISOString()
         };
         fs.mkdirSync(path.dirname(prefsPath), { recursive: true });
@@ -333,6 +382,235 @@ function launch(installDir, logger = createLogger(false), spawnFn = child_proces
     return true;
 }
 
+function getAfterUpdateLogPath() {
+    return path.join(path.dirname(getPrefsFilePath()), 'after-update.log');
+}
+
+function createAfterUpdateLogger(logPath = getAfterUpdateLogPath()) {
+    const append = (level, msg) => {
+        const line = `[${new Date().toISOString()}] [${level}] ${msg}`;
+        try {
+            fs.mkdirSync(path.dirname(logPath), { recursive: true });
+            if (fs.existsSync(logPath) && fs.statSync(logPath).size > 256 * 1024) {
+                fs.writeFileSync(logPath, '', 'utf8');
+            }
+            fs.appendFileSync(logPath, `${line}${os.EOL}`, 'utf8');
+        } catch (_e) {}
+    };
+    return {
+        log: (msg) => append('INFO', msg),
+        error: (msg) => append('ERROR', msg)
+    };
+}
+
+function isPidAlive(pid) {
+    if (!pid || pid <= 0) return false;
+    try {
+        process.kill(pid, 0);
+        return true;
+    } catch (e) {
+        return e.code === 'EPERM';
+    }
+}
+
+function getAsarStatKey(asarPath, fsMod = fs) {
+    try {
+        const st = fsMod.statSync(asarPath);
+        return st.isFile() ? `${st.size}:${st.mtimeMs}` : null;
+    } catch (_e) {
+        return null;
+    }
+}
+
+function hasUpdaterProcessRunning(installerPath, execFileSyncFn = child_process.execFileSync) {
+    const targets = new Set(['installer.exe', 'uninstall antigravity.exe', 'elevate.exe']);
+    if (installerPath) {
+        const base = path.win32.basename(String(installerPath)).toLowerCase();
+        if (base) targets.add(base);
+    }
+    try {
+        const out = execFileSyncFn(
+            'tasklist',
+            ['/fo', 'csv', '/nh'],
+            { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000, windowsHide: true }
+        );
+        for (const rawLine of String(out || '').split(/\r?\n/)) {
+            const m = rawLine.match(/^"([^"]+)"/);
+            if (m && targets.has(m[1].trim().toLowerCase())) {
+                return true;
+            }
+        }
+        return false;
+    } catch (_e) {
+        return false;
+    }
+}
+
+async function runAfterUpdate(parsed, deps = {}) {
+    const fsMod = deps.fs || fs;
+    const execFileSyncFn = deps.execFileSync || child_process.execFileSync;
+    const spawnSyncFn = deps.spawnSync || child_process.spawnSync;
+    const spawnFn = deps.spawn || child_process.spawn;
+    const sleepFn = deps.sleep || ((ms) => new Promise(resolve => setTimeout(resolve, ms)));
+    const nowFn = deps.now || (() => Date.now());
+    const isPidAliveFn = deps.isPidAlive || isPidAlive;
+    const isRunningFn = deps.isRunning || isRunning;
+    const isLocalizedFn = deps.isLocalized || isLocalized;
+    const hasUpdaterFn = deps.hasUpdaterProcessRunning || hasUpdaterProcessRunning;
+    const resolvePrefsFn = deps.resolveEffectivePrefs || resolveEffectivePrefs;
+    const savePrefFn = deps.saveLocalizationPref || saveLocalizationPref;
+    const launchFn = deps.launch || launch;
+    const logger = deps.logger || createAfterUpdateLogger(deps.logPath);
+
+    const installDir = parsed.installDir
+        ? normalizeInstallDir(parsed.installDir)
+        : detectInstallDir(null, execFileSyncFn);
+    if (!installDir) {
+        logger.error('Diretório de instalação do Antigravity não encontrado; autorrecuperação pós-atualização ignorada.');
+        return 1;
+    }
+
+    const asarPath = path.join(installDir, 'resources', 'app.asar');
+    const preAsarKey = parsed.preAsar || getAsarStatKey(asarPath, fsMod);
+    const timeoutMs = parsed.timeoutMs || 300000;
+    const pollMs = parsed.pollMs || 500;
+    const stableMs = deps.stableMs !== undefined ? deps.stableMs : 1500;
+    const noChangeAbortMs = deps.noChangeAbortMs !== undefined ? deps.noChangeAbortMs : 30000;
+    const retryDelayMs = deps.retryDelayMs !== undefined ? deps.retryDelayMs : 2000;
+    const maxAttempts = deps.maxAttempts !== undefined ? deps.maxAttempts : 3;
+    const deadline = nowFn() + timeoutMs;
+
+    logger.log(`Iniciando autorrecuperação única pós-atualização: installDir=${installDir}, parentPid=${parsed.parentPid || 'none'}, preAsar=${preAsarKey || 'none'}, relaunch=${Boolean(parsed.relaunch)}`);
+
+    // Etapa 1: aguardar a saída do processo principal anterior que disparou a atualização
+    if (parsed.parentPid) {
+        while (nowFn() < deadline && isPidAliveFn(parsed.parentPid)) {
+            await sleepFn(pollMs);
+        }
+        if (isPidAliveFn(parsed.parentPid)) {
+            logger.error('Tempo esgotado aguardando o encerramento do cliente anterior; autorrecuperação encerrada.');
+            return 1;
+        }
+        logger.log('Processo do cliente anterior encerrado; aguardando o atualizador oficial gravar os arquivos.');
+    }
+
+    // Etapa 2: aguardar o atualizador NSIS sobrescrever app.asar, sair e estabilizar o arquivo
+    const afterQuitAt = nowFn();
+    let sawAsarChanged = false;
+    let sawUpdaterRunning = false;
+    let lastStatKey = null;
+    let stableSince = null;
+    let timedOut = true;
+
+    while (nowFn() < deadline) {
+        const currentKey = getAsarStatKey(asarPath, fsMod);
+        const updaterBusy = hasUpdaterFn(parsed.installerPath, execFileSyncFn);
+        if (updaterBusy) sawUpdaterRunning = true;
+
+        if (!currentKey) {
+            sawAsarChanged = true;
+            lastStatKey = null;
+            stableSince = null;
+        } else {
+            if (!preAsarKey || currentKey !== preAsarKey) {
+                sawAsarChanged = true;
+            }
+            if (!updaterBusy && sawAsarChanged) {
+                if (currentKey !== lastStatKey || stableSince === null) {
+                    lastStatKey = currentKey;
+                    stableSince = nowFn();
+                }
+                if ((nowFn() - stableSince) >= stableMs) {
+                    timedOut = false;
+                    break;
+                }
+            } else {
+                lastStatKey = currentKey;
+                stableSince = null;
+            }
+        }
+
+        if (!sawAsarChanged && !sawUpdaterRunning && (nowFn() - afterQuitAt) >= noChangeAbortMs) {
+            logger.log('Atualizador não iniciado ou atualização cancelada pelo usuário; encerrando espera antecipadamente.');
+            timedOut = false;
+            break;
+        }
+
+        await sleepFn(pollMs);
+    }
+
+    if (timedOut) {
+        logger.error('Tempo esgotado aguardando a conclusão da atualização oficial; autorrecuperação encerrada.');
+        return 1;
+    }
+
+    // Etapa 3: confirmar que o cliente não está em execução e reaplicar a tradução com a preferência salva
+    let appRunning = false;
+    try {
+        appRunning = isRunningFn(installDir, execFileSyncFn);
+    } catch (e) {
+        logger.error(`Falha ao verificar o status de execução do Antigravity; tradução ignorada para evitar corrupção de arquivos: ${e.message}`);
+        return 1;
+    }
+    if (appRunning) {
+        logger.log('Antigravity já está em execução; tradução ignorada e aplicativo não reiniciado.');
+        return 0;
+    }
+
+    let exitCode = 0;
+    if (fsMod.existsSync(asarPath)) {
+        const localized = isLocalizedFn(asarPath);
+        if (!localized) {
+            const prefs = resolvePrefsFn({ parsed, installDir, asarPath, localized: false });
+            const engineArgs = [
+                '--brand-title', prefs.brandTitle,
+                '--no-kill',
+                '--install-dir', installDir
+            ];
+
+            let healed = false;
+            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+                logger.log(`Reaplicando tradução (tentativa ${attempt}/${maxAttempts}): ${engineArgs.join(' ')}`);
+                const res = spawnSyncFn(
+                    process.execPath,
+                    [path.join(ROOT, 'localization_engine.js'), ...engineArgs],
+                    { cwd: ROOT, encoding: 'utf8', timeout: 120000, windowsHide: true }
+                );
+                if (res && res.status === 0 && isLocalizedFn(asarPath)) {
+                    savePrefFn(installDir, prefs);
+                    logger.log('Tradução restaurada automaticamente após a atualização.');
+                    healed = true;
+                    break;
+                }
+                const detail = String((res && (res.stderr || res.stdout)) || (res && res.error && res.error.message) || '').trim();
+                logger.error(`Falha na tentativa ${attempt} (código de saída ${res ? res.status : 'desconhecido'}): ${detail.slice(0, 500)}`);
+                if (attempt < maxAttempts) await sleepFn(retryDelayMs);
+            }
+            if (!healed) exitCode = 1;
+        } else {
+            logger.log('app.asar já permanece traduzido; reaplicação desnecessária.');
+        }
+    } else {
+        logger.error('app.asar não encontrado; reaplicação ignorada.');
+        exitCode = 1;
+    }
+
+    // Etapa 4: se a atualização original exigia reinício, abrir o cliente mesmo em caso de falha para o usuário não ficar esperando sem resposta
+    if (parsed.relaunch) {
+        let runningNow = false;
+        try {
+            runningNow = isRunningFn(installDir, execFileSyncFn);
+        } catch (_e) {
+            runningNow = true;
+        }
+        if (!runningNow) {
+            launchFn(installDir, logger, spawnFn);
+        }
+    }
+
+    return exitCode;
+}
+
 function main(argv = process.argv.slice(2), deps = {}) {
     const platform = deps.platform || process.platform;
     const execFileSyncFn = deps.execFileSync || child_process.execFileSync;
@@ -351,6 +629,10 @@ function main(argv = process.argv.slice(2), deps = {}) {
     if (platform !== 'win32') {
         earlyLogger.log('[Aviso] O inicializador de autoverificação só oferece suporte ao Windows no momento; no macOS, execute novamente Instalar-pt-BR.command após atualizar.');
         return 1;
+    }
+
+    if (parsed.afterUpdate) {
+        return runAfterUpdate(parsed, deps);
     }
 
     let installDir;
@@ -474,7 +756,15 @@ function isLocalizationCurrent(asarPath, prefs) {
 
 if (require.main === module) {
     try {
-        process.exitCode = main();
+        const ret = main();
+        if (ret && typeof ret.then === 'function') {
+            ret.then(
+                code => { process.exitCode = typeof code === 'number' ? code : 0; },
+                e => { console.error('[Erro]', e.message); process.exitCode = 1; }
+            );
+        } else {
+            process.exitCode = ret;
+        }
     } catch (e) {
         console.error('[Erro]', e.message);
         process.exitCode = 1;
@@ -488,6 +778,10 @@ module.exports = {
     detectInstallDir,
     isRunning,
     isLocalized,
+    isPidAlive,
+    hasUpdaterProcessRunning,
+    getAfterUpdateLogPath,
+    runAfterUpdate,
     buildExpectedInjectedBlock,
     isLocalizationCurrent,
     getPrefsFilePath,

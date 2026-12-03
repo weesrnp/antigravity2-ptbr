@@ -96,3 +96,29 @@ test('macOS launchers started directly as root replace PATH before running any c
         assert.equal(fs.existsSync(marker), false, `${file} executou como root um programa do PATH recebido`);
     }
 });
+
+test('macOS launchers preserve script paths with spaces across sudo elevation', { skip: process.platform === 'win32' || (typeof process.getuid === 'function' && process.getuid() === 0) }, t => {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'antigravity-ptbr-space-'));
+    t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+    const spacedDir = path.join(base, 'release with spaces');
+    fs.mkdirSync(spacedDir);
+    const fakeSudo = path.join(base, 'sudo');
+    fs.writeFileSync(fakeSudo, '#!/bin/sh\nprintf "%s\\n" "$@"\n', { mode: 0o755 });
+    for (const file of launchers) {
+        const copy = path.join(spacedDir, file);
+        fs.writeFileSync(copy, fs.readFileSync(path.join(repo, file), 'utf8').split('/usr/bin/sudo').join(fakeSudo), { mode: 0o755 });
+        const run = spawnSync('/bin/bash', [copy, '--brand-title', 'english'], {
+            cwd: base,
+            encoding: 'utf8',
+            input: '',
+            timeout: 20000,
+            env: { ...process.env, PATH: '/usr/bin:/bin' }
+        });
+        assert.equal(run.status, 0, `${file}: ${run.stderr}`);
+        const args = run.stdout.split('\n');
+        const bashIdx = args.indexOf('/bin/bash');
+        assert.ok(bashIdx >= 0, `${file} não invocou /bin/bash`);
+        assert.equal(args[bashIdx + 1], copy, `${file} quebrou o caminho do script com espaços`);
+        assert.deepEqual(args.slice(bashIdx + 2, bashIdx + 4), ['--brand-title', 'english'], `${file} não repassou os argumentos da linha de comando`);
+    }
+});

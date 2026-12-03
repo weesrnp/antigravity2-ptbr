@@ -887,7 +887,7 @@ function install20(resourcesDir, noKill = false) {
             ['dist/menu.js', content => patchMenuJs(content)],
             ['dist/tray.js', content => patchTrayJs(content)],
             ['dist/loadingOverlay.js', content => patchLoadingOverlayJs(content)],
-            ['dist/updater.js', content => patchUpdaterJs(content)],
+            ['dist/updater.js', content => patchUpdaterJs(content, process.platform === 'win32' ? { repoRoot: __dirname, nodePath: process.execPath } : null)],
             ...MAIN_PROCESS_PATCH_TARGETS.map(relPath => [relPath, content => patchMainProcessModule(relPath, content)])
         ]);
 
@@ -1041,6 +1041,8 @@ function saveLocalizationPref(installDir, pref) {
         const key = path.resolve(installDir).toLowerCase();
         data[key] = {
             brandTitle: String(pref.brandTitle || 'english'),
+            repoRoot: __dirname,
+            nodePath: process.execPath,
             updatedAt: new Date().toISOString()
         };
         const prefsDir = path.dirname(prefsPath);
@@ -1252,7 +1254,8 @@ async function main() {
                 const exePath = path.join(installDir, 'Antigravity.exe');
                 const child = child_process.spawn(exePath, [], {
                     detached: true,
-                    stdio: 'ignore'
+                    stdio: 'ignore',
+                    cwd: installDir
                 });
                 child.unref();
                 console.log("[Iniciar] Cliente iniciado com sucesso!");
