@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Antigravity-v2.37.0%2B-blue?style=flat-square" alt="Antigravity v2.37.0+" />
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.22.2-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js" />
   <img src="https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="JavaScript" />
   <img src="https://img.shields.io/badge/Electron-ASAR%20Patcher-47848F?style=flat-square&logo=electron&logoColor=white" alt="Electron" />
@@ -16,7 +17,7 @@ Tradução da interface do Antigravity 2.0 (editor de código com agentes de IA,
 
 > **Projeto comunitário e não oficial.** Sem vínculo com o Google. Esta é a adaptação pt-BR do [qqxpee/antigravity2-cn](https://github.com/qqxpee/antigravity2-cn), sem o recurso de proxy nem o suporte ao chinês tradicional do projeto original.
 
-Baseado na versão 2.35.1 e testado no Windows com o Antigravity 2.36.0.
+Compatível com o Antigravity 2.37.0+ (testado no Windows).
 
 ## Instalar
 
@@ -39,9 +40,9 @@ No macOS, se o sistema bloquear a execução, rode `chmod +x *.command` no Termi
 
 ## Depois de uma atualização automática (Windows)
 
-O Antigravity atualiza em segundo plano ao fechar e sobrescreve o `app.asar`, fazendo a interface voltar para o inglês. Para não precisar reinstalar a cada atualização, abra o programa pelo `Iniciar-Antigravity.bat` (vale criar um atalho na Área de Trabalho). Antes de iniciar, ele verifica se a tradução continua aplicada e a reaplica quando necessário. Se algo falhar, ele exibe um aviso em vez de abrir o aplicativo em inglês.
+Ao instalar a tradução no Windows, um gancho é gravado em `dist/updater.js` dentro do `app.asar`. Quando o Antigravity aplica uma atualização pelo próprio aplicativo, esse gancho inicia uma tarefa única em segundo plano (`scripts/ensure_localized.js --after-update`) que aguarda o instalador terminar, reaplica a tradução com a sua preferência de marca anterior e reabre o programa. O mecanismo não deixa processo residente nem cria entrada de inicialização no sistema, e o gancho sai junto com o backup se você desinstalar a tradução.
 
-Se preferir fazer manualmente, feche o Antigravity e rode `Instalar-pt-BR.bat` outra vez.
+Se você atualizar rodando um instalador `.exe` baixado manualmente, o gancho não entra em ação. Nesse caso, abra o programa pelo `Iniciar-Antigravity.bat` (que verifica o `app.asar` antes de abrir e corrige quando necessário) ou feche o Antigravity e rode `Instalar-pt-BR.bat` outra vez.
 
 ## Dúvidas frequentes
 
@@ -49,7 +50,9 @@ Se preferir fazer manualmente, feche o Antigravity e rode `Instalar-pt-BR.bat` o
 
 **Erro de permissão.** No Windows, clique com o botão direito em `Instalar-pt-BR.bat` e escolha **Executar como administrador**. No macOS 13 ou superior, o aplicativo em `/Applications` tem proteção do sistema: em **Ajustes do Sistema → Privacidade e Segurança → Gerenciamento de Apps**, autorize o seu Terminal, feche-o por completo e rode o instalador de novo. Se o erro continuar, libere também **Acesso Total ao Disco**.
 
-**A interface voltou para o inglês.** O Antigravity foi atualizado em segundo plano. Use o `Iniciar-Antigravity.bat` ou rode o instalador outra vez.
+**A tradução sobrevive às atualizações automáticas no Windows?** Sim, quando a atualização ocorre pelo próprio aplicativo. O gancho gravado em `dist/updater.js` chama `scripts/ensure_localized.js --after-update` apenas durante o processo de atualização e registra o resultado em `%APPDATA%\Antigravity\after-update.log`. Para atualizações feitas com um instalador `.exe` baixado por fora, use `Iniciar-Antigravity.bat` ou rode `Instalar-pt-BR.bat` outra vez.
+
+**A interface voltou para o inglês.** Uma atualização feita fora do fluxo interno do Antigravity (como um `.exe` executado manualmente) sobrescreveu o `app.asar`. Use o `Iniciar-Antigravity.bat` ou rode o instalador outra vez.
 
 **Como voltar ao inglês.** Execute o desinstalador do seu sistema para restaurar o `app.asar` original.
 
@@ -64,7 +67,7 @@ Os textos ficam em `dicts/*.json`, no formato `"texto em inglês": "tradução"`
 | `page_main.json` | conversa, editor, espaço de trabalho |
 | `page_agents.json` | agentes, subagentes, Swarm |
 | `page_settings.json` | painel de configurações e permissões |
-| `page_mcp_knowledge.json` | servidores MCP e base de conhecimento |
+| `page_mcp_knowledge.json` | plugins, catálogo de MCP e base de conhecimento |
 
 Depois de editar:
 
@@ -83,11 +86,18 @@ npm test
 node scripts/compare_dicts.js
 ```
 
-Para achar textos novos depois de uma atualização do Antigravity (com o aplicativo aberto):
+Para achar textos novos depois de uma atualização do Antigravity (com o aplicativo aberto para `scan-ui`):
 
 ```sh
-node scripts/dev_tool.js scan-ui    # textos da interface ainda sem tradução
-node scripts/dev_tool.js dump-mcp   # catálogo de servidores MCP
+node scripts/dev_tool.js scan-ui           # textos da interface ainda sem tradução
+node scripts/dev_tool.js scan-marketplace  # cache local de plugins e servidores MCP
+```
+
+Depois de editar os dicionários e rodar `node scripts/compare_dicts.js`, atualize as bases:
+
+```sh
+node scripts/dev_tool.js scan-ui --update-baseline
+node scripts/dev_tool.js scan-marketplace --update-baseline
 ```
 
 Estrutura:

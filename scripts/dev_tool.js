@@ -3,14 +3,15 @@
  * Conjunto unificado de ferramentas de diagnóstico e inspeção
  *
  * Uso:
- *   node scripts/dev_tool.js port                          # Exibe PID, portas e token CSRF do processo language_server ativo
- *   node scripts/dev_tool.js search <keyword>              # Pesquisa palavra-chave no main.js em execução
- *   node scripts/dev_tool.js slice <pos> [len]             # Exibe trecho do main.js em execução na posição indicada
- *   node scripts/dev_tool.js dump-mcp [--update-baseline]  # Exporta o catálogo oficial de MCP e compara com a base de referência
- *   node scripts/dev_tool.js scan-ui [--update-baseline]   # Varre strings da interface e dicas, comparando com a base e os dicionários
+ *   node scripts/dev_tool.js port                                  # Exibe PID e portas do processo language_server ativo
+ *   node scripts/dev_tool.js search <keyword>                      # Pesquisa palavra-chave no main.js em execução
+ *   node scripts/dev_tool.js slice <pos> [len]                     # Exibe trecho do main.js em execução na posição indicada
+ *   node scripts/dev_tool.js scan-marketplace [--update-baseline]  # Varre o cache local do mercado de plugins/MCP e compara com a base e os dicionários
+ *   node scripts/dev_tool.js scan-ui [--update-baseline]           # Varre strings da interface e dicas, comparando com a base e os dicionários
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const https = require('https');
 const child_process = require('child_process');
@@ -31,8 +32,6 @@ function getLanguageServerCandidates() {
                 const pid = Number(proc && proc.ProcessId);
                 if (!Number.isInteger(pid) || pid <= 0) continue;
                 const cmd = typeof proc.CommandLine === 'string' ? proc.CommandLine : '';
-                const csrfMatch = cmd.match(/--csrf_token\s+([a-f0-9-]+)/i);
-                const csrfToken = csrfMatch ? csrfMatch[1] : '';
                 let ports = [];
                 try {
                     const netOut = child_process.execSync(
@@ -43,19 +42,17 @@ function getLanguageServerCandidates() {
                 } catch (portErr) {
                     console.warn(`[!] Falha ao consultar portas de escuta do processo ${pid}: ${portErr.message}`);
                 }
-                candidates.push({ pid, csrfToken, ports, cmd });
+                candidates.push({ pid, ports, cmd });
             }
         } else {
             const psOut = child_process.execSync('ps -ww -ax -o pid=,command=', { encoding: 'utf-8', stdio: 'pipe', timeout: 5000 });
-            const lines = psOut.split(/\r?\n/).filter(l => l.includes('language_server') && (l.includes('--csrf_token') || l.includes('--https_server_port') || l.includes('--override_ide_name antigravity')));
+            const lines = psOut.split(/\r?\n/).filter(l => l.includes('language_server') && (l.includes('--https_server_port') || l.includes('--override_ide_name antigravity')));
             for (const line of lines) {
                 const m = line.trim().match(/^(\d+)\s+(.+)$/);
                 if (!m) continue;
                 const pid = parseInt(m[1], 10);
                 if (!Number.isInteger(pid) || pid <= 0) continue;
                 const cmd = m[2];
-                const csrfMatch = cmd.match(/--csrf_token\s+([a-f0-9-]+)/i);
-                const csrfToken = csrfMatch ? csrfMatch[1] : '';
                 const ports = [];
                 try {
                     const lsofOut = child_process.execSync(`lsof -nP -iTCP -sTCP:LISTEN -a -p ${pid}`, { encoding: 'utf-8', stdio: 'pipe', timeout: 5000 });
@@ -87,7 +84,7 @@ function getLanguageServerCandidates() {
                         console.warn(`[!] Falha ao consultar portas de escuta do processo ${pid}: ${portErr.message}`);
                     }
                 }
-                candidates.push({ pid, csrfToken, ports, cmd });
+                candidates.push({ pid, ports, cmd });
             }
         }
     } catch (e) {
@@ -140,42 +137,7 @@ function fetchUrl(url, timeoutMs = 15000) {
     });
 }
 
-function postJsonRpc(url, csrfToken, payload, timeoutMs = 8000) {
-    const reqBody = typeof payload === 'string' ? payload : JSON.stringify(payload);
-    return new Promise((resolve, reject) => {
-        const req = https.request(url, {
-            method: 'POST',
-            rejectUnauthorized: false,
-            timeout: timeoutMs,
-            headers: {
-                'content-type': 'application/json',
-                'x-codeium-csrf-token': csrfToken
-            }
-        }, res => {
-            const chunks = [];
-            res.on('data', c => chunks.push(c));
-            res.on('error', reject);
-            res.on('aborted', () => reject(new Error(`Resposta RPC interrompida (${url})`)));
-            res.on('end', () => {
-                const raw = Buffer.concat(chunks).toString('utf-8');
-                if (res.statusCode !== 200) {
-                    return reject(new Error(`RPC retornou HTTP ${res.statusCode}: ${raw}`));
-                }
-                try {
-                    resolve(JSON.parse(raw));
-                } catch (e) {
-                    reject(new Error(`Falha ao analisar JSON da resposta RPC: ${e.message}`));
-                }
-            });
-        });
-        req.on('timeout', () => req.destroy(new Error(`Tempo limite da requisição RPC excedido (${timeoutMs}ms): ${url}`)));
-        req.on('error', reject);
-        req.write(reqBody);
-        req.end();
-    });
-}
-
-async function requireActiveServer({ requireCsrf = false } = {}) {
+async function requireActiveServer() {
     const active = await findActiveLanguageServer();
     if (!active) {
         console.error('[!] Processo language_server.exe em execução não detectado. Abra o Antigravity primeiro!');
@@ -184,11 +146,6 @@ async function requireActiveServer({ requireCsrf = false } = {}) {
     }
     if (!active.httpsPort) {
         console.error('[!] Não foi possível detectar a porta HTTPS do language_server.');
-        process.exitCode = 1;
-        return null;
-    }
-    if (requireCsrf && !active.info.csrfToken) {
-        console.error('[!] Não foi possível extrair o CSRF Token.');
         process.exitCode = 1;
         return null;
     }
@@ -231,7 +188,6 @@ async function cmdPort() {
     const { info, httpsPort } = active;
     console.log(`[+] language_server.exe detectado (PID: ${info.pid})`);
     console.log(`[+] Portas em escuta: ${info.ports.join(', ')}`);
-    console.log(`[+] Token CSRF: ${info.csrfToken || 'não encontrado'}`);
 
     if (httpsPort) {
         console.log(`[+] Porta Web/SPA ativa: https://127.0.0.1:${httpsPort}`);
@@ -290,112 +246,139 @@ async function cmdSlice(startPos, length = 500) {
     console.log(js.slice(start, start + len));
 }
 
-async function cmdDumpMcp(args = []) {
-    const active = await requireActiveServer({ requireCsrf: true });
-    if (!active) return;
-    const { info, httpsPort } = active;
+function getMarketplaceCacheRoot() {
+    return path.join(os.homedir(), '.gemini', 'antigravity', 'cache', 'marketplaces');
+}
+
+async function cmdScanMarketplace(args = []) {
     const updateBaseline = args.includes('--update-baseline');
-
-    console.log(`[*] Consultando catálogo MCP via Connect-Web RPC em https://127.0.0.1:${httpsPort}...`);
-    const data = await postJsonRpc(
-        `https://127.0.0.1:${httpsPort}/exa.language_server_pb.LanguageServerService/GetAvailableCascadePlugins`,
-        info.csrfToken,
-        { os: process.platform === 'win32' ? 'windows' : (process.platform === 'darwin' ? 'darwin' : 'linux'), searchQuery: '' }
-    );
-    if (!data || typeof data !== 'object' || !Array.isArray(data.plugins)) {
-        throw new Error('GetAvailableCascadePlugins retornou uma estrutura de resposta inesperada');
+    const mpRoot = getMarketplaceCacheRoot();
+    if (!fs.existsSync(mpRoot)) {
+        console.error(`[!] Diretório de cache local do mercado de plugins não encontrado: ${mpRoot} (abra o Antigravity e acesse o mercado de plugins ao menos uma vez)`);
+        process.exitCode = 1;
+        return;
     }
-    const plugins = data.plugins;
 
-    console.log(`[OK] ${plugins.length} ${plugins.length === 1 ? 'servidor MCP oficial obtido' : 'servidores MCP oficiais obtidos'} do cliente!`);
+    const entries = [];
+    const marketplaces = fs.readdirSync(mpRoot, { withFileTypes: true })
+        .filter(d => d.isDirectory())
+        .map(d => d.name)
+        .sort();
 
-    // 1. Gravar cache local em scratch
-    const scratchDir = path.join(__dirname, '..', 'scratch');
-    fs.mkdirSync(scratchDir, { recursive: true });
-    const outPath = path.join(scratchDir, 'mcp_catalog_official_raw.json');
-    fs.writeFileSync(outPath, JSON.stringify(plugins, null, 2), 'utf-8');
-    console.log(`[OK] Cache local atualizado em: ${outPath}`);
+    for (const mpName of marketplaces) {
+        const jsonPath = path.join(mpRoot, mpName, 'marketplace.json');
+        if (!fs.existsSync(jsonPath)) continue;
+        const catalog = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+        const plugins = Array.isArray(catalog.plugins) ? catalog.plugins : [];
+        for (const p of plugins) {
+            if (!p || !p.name) continue;
+            entries.push({
+                id: `${mpName}/${p.name}`,
+                marketplace: mpName,
+                name: p.name,
+                displayName: p.displayName || p.name,
+                version: p.version || '',
+                description: normalizeUiText(p.description || '')
+            });
+        }
+    }
 
-    // 2. Comparação incremental com o arquivo de referência (scripts/mcp_catalog_baseline.json)
-    const baselinePath = path.join(__dirname, 'mcp_catalog_baseline.json');
+    entries.sort((a, b) => a.id.localeCompare(b.id));
+    if (entries.length === 0) {
+        console.error(`[!] Nenhum item de plugin encontrado no cache local de mercado: ${mpRoot}`);
+        process.exitCode = 1;
+        return;
+    }
+
+    console.log(`[OK] Varredura concluída no cache local (${mpRoot}): ${marketplaces.length} ${marketplaces.length === 1 ? 'mercado' : 'mercados'}, ${entries.length} ${entries.length === 1 ? 'item de plugin/MCP' : 'itens de plugin/MCP'}.`);
+
+    const baselinePath = path.join(__dirname, 'marketplace_catalog_baseline.json');
     let baselineReadFailed = false;
+    let added = [];
+    let removed = [];
+    let changed = [];
+
     if (fs.existsSync(baselinePath)) {
         try {
             const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
             if (!Array.isArray(baseline)) {
-                throw new Error('mcp_catalog_baseline.json deve ser um array JSON');
+                throw new Error('marketplace_catalog_baseline.json deve ser um array JSON');
             }
-            const baselineIds = new Set(baseline.map(b => b.id));
-            const pluginIds = new Set(plugins.map(p => p.id));
+            const baseMap = new Map(baseline.map(b => [b.id, b]));
+            const curMap = new Map(entries.map(e => [e.id, e]));
 
-            const added = plugins.filter(p => !baselineIds.has(p.id));
-            const removed = baseline.filter(b => !pluginIds.has(b.id));
+            added = entries.filter(e => !baseMap.has(e.id));
+            removed = baseline.filter(b => !curMap.has(b.id));
+            changed = entries.filter(e => {
+                const prev = baseMap.get(e.id);
+                return prev && normalizeUiText(prev.description || '') !== e.description;
+            });
 
-            console.log('\n------------------ Comparação com a base (Diff) ------------------');
-            console.log(`Obtidos agora: ${plugins.length} | Na base: ${baseline.length}`);
-
-            if (added.length === 0 && removed.length === 0) {
-                console.log('[OK] Totalmente alinhado com o arquivo de referência; nenhuma adição ou remoção encontrada!');
+            console.log('\n------------------ Comparação incremental do mercado de plugins/MCP ------------------');
+            console.log(`Itens atuais: ${entries.length} | Na base de referência: ${baseline.length}`);
+            if (added.length === 0 && removed.length === 0 && changed.length === 0) {
+                console.log('[OK] Totalmente alinhado com o arquivo de referência; nenhuma adição, remoção ou mudança de descrição encontrada!');
             } else {
-                if (added.length > 0) {
-                    console.log(`\n[+] ${added.length} ${added.length === 1 ? 'novo servidor MCP encontrado' : 'novos servidores MCP encontrados'}:`);
-                    for (const item of added) {
-                        console.log(`    + [${item.id}] ${item.title}`);
-                    }
-                }
-                if (removed.length > 0) {
-                    console.log(`\n[-] ${removed.length} ${removed.length === 1 ? 'servidor MCP removido' : 'servidores MCP removidos'}:`);
-                    for (const item of removed) {
-                        console.log(`    - [${item.id}] ${item.title}`);
-                    }
-                }
-                const diffOutPath = path.join(scratchDir, 'mcp_catalog_diff.json');
-                fs.writeFileSync(diffOutPath, JSON.stringify({
-                    updatedAt: new Date().toISOString().slice(0, 10),
-                    baselineCount: baseline.length,
-                    currentCount: plugins.length,
-                    added,
-                    removed
-                }, null, 2), 'utf-8');
-                console.log(`[OK] Lista de diferenças salva em: ${diffOutPath}`);
+                console.log(`[+] Adicionados: ${added.length} | [~] Descrição alterada: ${changed.length} | [-] Removidos: ${removed.length}`);
+                for (const item of added.slice(0, 30)) console.log(`    + [${item.id}] ${item.displayName}`);
+                for (const item of changed.slice(0, 30)) console.log(`    ~ [${item.id}] ${item.displayName}`);
+                for (const item of removed.slice(0, 30)) console.log(`    - [${item.id}] ${item.displayName}`);
             }
         } catch (e) {
             baselineReadFailed = true;
-            console.warn('[!] Falha ao ler/comparar arquivo de referência:', e.message);
+            console.warn('[!] Falha ao ler/comparar arquivo de referência do mercado:', e.message);
             process.exitCode = 1;
         }
     } else {
-        console.log('[i] Arquivo de referência scripts/mcp_catalog_baseline.json não encontrado.');
+        console.log('\n[i] Arquivo de referência do mercado ainda não criado (scripts/marketplace_catalog_baseline.json).');
     }
 
-    // 3. Verificação de cobertura nos dicionários (carrega todos os dicts/*.json com normalização)
     const dictsDir = path.join(__dirname, '..', 'dicts');
     const dictResult = loadDictNormalizedKeys(dictsDir);
     if (dictResult.hasError) {
         process.exitCode = 1;
     }
+
+    let untranslated = [];
     if (dictResult.exists) {
-        const missing = plugins.filter(p => p.description && !dictResult.keySet.has(normalizeUiText(p.description)));
-        console.log('\n------------------ Cobertura de tradução nos dicionários ------------------');
-        if (missing.length === 0) {
-            console.log(`[OK] Perfeito! Todas as ${plugins.length} descrições de MCP já constam nos dicionários pt-BR!`);
+        untranslated = entries.filter(e => e.description && !dictResult.keySet.has(e.description));
+        console.log('\n------------------ Cobertura de tradução de plugins/MCP nos dicionários ------------------');
+        if (untranslated.length === 0) {
+            console.log(`[OK] Perfeito! Todas as ${entries.length} descrições de plugins/MCP já constam nos dicionários pt-BR!`);
         } else {
-            console.log(`[!] Atenção: ${missing.length} ${missing.length === 1 ? 'descrição de MCP ainda sem tradução no dicionário' : 'descrições de MCP ainda sem tradução nos dicionários'}:`);
-            for (const m of missing) {
-                console.log(`    * [${m.id}] ${m.title}`);
+            console.log(`[!] ${untranslated.length} ${untranslated.length === 1 ? 'descrição de plugin/MCP ainda sem tradução no dicionário' : 'descrições de plugins/MCP ainda sem tradução nos dicionários'}:`);
+            for (const m of untranslated.slice(0, 40)) {
+                console.log(`    * [${m.id}] ${m.displayName}: ${m.description}`);
+            }
+            if (untranslated.length > 40) {
+                console.log(`    ... e mais ${untranslated.length - 40} itens`);
             }
         }
     }
 
-    // 4. Atualizar arquivo de referência
+    if (added.length > 0 || changed.length > 0 || removed.length > 0 || untranslated.length > 0) {
+        const scratchDir = path.join(__dirname, '..', 'scratch');
+        fs.mkdirSync(scratchDir, { recursive: true });
+        const diffOutPath = path.join(scratchDir, 'marketplace_catalog_diff.json');
+        fs.writeFileSync(diffOutPath, JSON.stringify({
+            updatedAt: new Date().toISOString().slice(0, 10),
+            total: entries.length,
+            added,
+            changed,
+            removed,
+            untranslated
+        }, null, 2), 'utf8');
+        console.log(`[OK] Diferenças e pendências do mercado salvas em: ${diffOutPath}`);
+    }
+
     if (updateBaseline) {
         if (baselineReadFailed || dictResult.hasError) {
             throw new Error('Erro detectado ao ler a base ou os dicionários; --update-baseline cancelado para evitar corromper a referência');
         }
-        fs.writeFileSync(baselinePath, JSON.stringify(plugins, null, 2), 'utf-8');
-        console.log(`\n[OK] Lista atual gravada no arquivo de referência: ${baselinePath}`);
+        fs.writeFileSync(baselinePath, JSON.stringify(entries, null, 2), 'utf8');
+        console.log(`\n[OK] ${entries.length} itens de plugins/MCP gravados no arquivo de referência: ${baselinePath}`);
     } else {
-        console.log('\nDica: para salvar os dados capturados como nova base de referência, adicione --update-baseline');
+        console.log('\nDica: após concluir a tradução, adicione --update-baseline para salvar esta lista como nova referência.');
     }
 }
 
@@ -557,7 +540,7 @@ function extractUiStringsFromBundle(js) {
 async function cmdScanUi(args = []) {
     const active = await requireActiveServer();
     if (!active) return;
-    const { info, httpsPort } = active;
+    const { httpsPort } = active;
     const updateBaseline = args.includes('--update-baseline');
 
     let appVersion = 'unknown';
@@ -572,109 +555,6 @@ async function cmdScanUi(args = []) {
     console.log(`[*] Extraindo todas as strings de interface e dicas de https://127.0.0.1:${httpsPort}/main.js (v${appVersion})...`);
     const js = await fetchUrl(`https://127.0.0.1:${httpsPort}/main.js`);
     const extracted = extractUiStringsFromBundle(js);
-
-    // Extrai textos dinâmicos de UI enviados por experimentos Mendel via Connect-Web RPC (ex.: cartões de boas-vindas e avisos)
-    if (info.csrfToken) {
-        try {
-            const mendelData = await postJsonRpc(
-                `https://127.0.0.1:${httpsPort}/exa.language_server_pb.LanguageServerService/GetMendelFlags`,
-                info.csrfToken,
-                {}
-            );
-            const exps = (mendelData && mendelData.experimentConfig && mendelData.experimentConfig.experiments) || (mendelData && mendelData.flags) || [];
-            const walkJson = (obj, keyName) => {
-                if (!obj || typeof obj !== 'object') return;
-                if (Array.isArray(obj)) {
-                    for (const item of obj) walkJson(item, keyName);
-                    return;
-                }
-                for (const [k, v] of Object.entries(obj)) {
-                    if (typeof v === 'string' && /^(title|description|label|sublabel|tooltip|placeholder|message|heading|subtitle)$/i.test(k)) {
-                        const s = normalizeUiText(v);
-                        if (isNaturalUiString(s)) {
-                            if (!extracted.has(s)) extracted.set(s, new Set());
-                            extracted.get(s).add(`mendel:${keyName}`);
-                        }
-                    } else if (v && typeof v === 'object') {
-                        walkJson(v, keyName);
-                    }
-                }
-            };
-            for (const exp of exps) {
-                const keyName = exp.keyString || exp.name || 'flag';
-                if (/cli-announcement/i.test(keyName)) continue;
-                const valStr = typeof exp.string === 'string' ? exp.string : (typeof exp.value === 'string' ? exp.value : '');
-                if (!valStr) continue;
-                const trimmed = valStr.trim();
-                if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-                    try {
-                        walkJson(JSON.parse(trimmed), keyName);
-                    } catch (jsonErr) {
-                        console.warn(`[!] Falha ao analisar JSON do experimento Mendel ${keyName}: ${jsonErr.message}`);
-                    }
-                } else if (trimmed.includes(' ')) {
-                    const s = normalizeUiText(trimmed);
-                    if (isNaturalUiString(s)) {
-                        if (!extracted.has(s)) extracted.set(s, new Set());
-                        extracted.get(s).add(`mendel:${keyName}`);
-                    }
-                }
-            }
-        } catch (e) {
-            console.warn(`[!] Falha ao obter configuração de experimentos Mendel: ${e.message}`);
-        }
-
-        // Extrai strings dinâmicas do backend via RPC GetUserStatus / RetrieveUserQuotaSummary / GetSlashCommands e descrições dos comandos '/' embutidos
-        let us = null;
-        const recordRpcString = (rawText, source) => {
-            const s = normalizeUiText(rawText || '');
-            if (isNaturalUiString(s)) {
-                if (!extracted.has(s)) extracted.set(s, new Set());
-                extracted.get(s).add(source);
-            }
-        };
-        try {
-            us = await postJsonRpc(`https://127.0.0.1:${httpsPort}/exa.language_server_pb.LanguageServerService/GetUserStatus`, info.csrfToken, {});
-            for (const cfg of (us?.userStatus?.cascadeModelConfigData?.clientModelConfigs || [])) {
-                recordRpcString(cfg?.tagDescription, 'rpc:userStatus');
-            }
-            recordRpcString(us?.userStatus?.userTier?.upgradeSubscriptionText, 'rpc:userStatus');
-        } catch (e) {
-            console.warn(`[!] Falha ao obter strings dinâmicas de status do usuário: ${e.message}`);
-        }
-
-        try {
-            const quota = await postJsonRpc(`https://127.0.0.1:${httpsPort}/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary`, info.csrfToken, {});
-            for (const grp of (quota?.response?.groups || quota?.groups || [])) {
-                recordRpcString(grp?.description, 'rpc:quotaSummary');
-                for (const bkt of (grp?.buckets || [])) {
-                    recordRpcString(bkt?.displayName, 'rpc:quotaSummary');
-                    recordRpcString(bkt?.description, 'rpc:quotaSummary');
-                }
-            }
-        } catch (e) {
-            console.warn(`[!] Falha ao obter strings dinâmicas do resumo de cota: ${e.message}`);
-        }
-
-        try {
-            const defaultModel = us?.userStatus?.cascadeModelConfigData?.defaultOverrideModelConfig?.modelOrAlias;
-            const scData = await postJsonRpc(`https://127.0.0.1:${httpsPort}/exa.language_server_pb.LanguageServerService/GetSlashCommands`, info.csrfToken, {
-                cascadeConfig: {
-                    plannerConfig: {
-                        planModel: defaultModel?.model || 'MODEL_PLACEHOLDER_M26',
-                        requestedModel: defaultModel || { model: 'MODEL_PLACEHOLDER_M26' }
-                    }
-                }
-            });
-            for (const cmd of (scData?.commands || [])) {
-                const defPath = cmd.info?.definitionPath || '';
-                if (defPath && !/[\\/]\.gemini[\\/]antigravity[\\/]builtin[\\/]/i.test(defPath)) continue;
-                recordRpcString(cmd.description, 'rpc:slashCommand');
-            }
-        } catch (e) {
-            console.warn(`[!] Falha ao obter descrições de comandos de barra embutidos: ${e.message}`);
-        }
-    }
 
     const allStrings = [...extracted.keys()].sort();
     console.log(`[OK] Extração concluída! ${allStrings.length} ${allStrings.length === 1 ? 'string de interface e dica encontrada' : 'strings de interface e dicas encontradas'}.`);
@@ -776,8 +656,8 @@ async function main() {
         case 'slice':
             await cmdSlice(args[0], args[1]);
             break;
-        case 'dump-mcp':
-            await cmdDumpMcp(args);
+        case 'scan-marketplace':
+            await cmdScanMarketplace(args);
             break;
         case 'scan-ui':
             await cmdScanUi(args);
@@ -785,11 +665,11 @@ async function main() {
         default:
             console.log('Conjunto de ferramentas de engenharia reversa e diagnóstico do Antigravity (dev_tool.js)');
             console.log('Comandos disponíveis:');
-            console.log('  node scripts/dev_tool.js port                          - Exibe PID, portas e CSRF Token do language_server');
-            console.log('  node scripts/dev_tool.js search <keyword>              - Pesquisa palavra-chave no main.js em execução');
-            console.log('  node scripts/dev_tool.js slice <pos> [len]             - Exibe trecho do main.js na posição indicada');
-            console.log('  node scripts/dev_tool.js dump-mcp [--update-baseline]  - Exporta catálogo MCP oficial e compara com a referência');
-            console.log('  node scripts/dev_tool.js scan-ui [--update-baseline]   - Varre strings da interface e compara com base e dicionários');
+            console.log('  node scripts/dev_tool.js port                                  - Exibe PID e portas do language_server');
+            console.log('  node scripts/dev_tool.js search <keyword>                      - Pesquisa palavra-chave no main.js em execução');
+            console.log('  node scripts/dev_tool.js slice <pos> [len]                     - Exibe trecho do main.js na posição indicada');
+            console.log('  node scripts/dev_tool.js scan-marketplace [--update-baseline]  - Varre o cache local do mercado de plugins/MCP e compara com base e dicionários');
+            console.log('  node scripts/dev_tool.js scan-ui [--update-baseline]           - Varre strings da interface e compara com base e dicionários');
             break;
     }
 }

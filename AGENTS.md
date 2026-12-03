@@ -2,10 +2,10 @@
 
 Versão pt-BR de [qqxpee/antigravity2-cn](https://github.com/qqxpee/antigravity2-cn) (MIT): um motor em Node.js que injeta a tradução no `resources/app.asar` do Antigravity, com backup e restauração do original.
 
-## Estado atual (2026-11-27)
+## Estado atual (2026-12-03)
 
-- A base é o commit `8ee9617` do original, anunciado para Antigravity 2.35.1+. A versão em português usa seis dicionários com 5.289 entradas. Os cinco lotes de revisão resultaram em 149 correções.
-- No Windows com Node.js 26.11.1, a suíte teve 82 aprovações, zero falhas e três testes específicos dos lançadores macOS pulados. Na cópia do Antigravity 2.36.0, o patch alterou 26 arquivos internos do ASAR. A restauração recuperou o SHA-256 original.
+- A base é o commit `08149ea` do original, para Antigravity 2.37.0+. A versão em português usa seis dicionários com 5.603 entradas.
+- No Windows com Node.js 26.13.0, a suíte teve 95 aprovações, zero falhas e quatro testes específicos dos lançadores macOS pulados.
 
 ## Escopo
 
@@ -87,7 +87,7 @@ node scripts/compare_dicts.js
 
 ## Atualização do Antigravity
 
-Com o Antigravity aberto, `node scripts/dev_tool.js scan-ui` e `dump-mcp` listam em `scratch/` o texto novo. Depois de traduzir, atualizar as bases com `--update-baseline`.
+Com o Antigravity aberto, `node scripts/dev_tool.js scan-ui` lista em `scratch/` os textos novos de interface; `node scripts/dev_tool.js scan-marketplace` lê o cache local em `~/.gemini/antigravity/cache/marketplaces/` e gera o diff de plugins/MCP. Depois de traduzir, atualize as bases com `--update-baseline`.
 
 ## Roteiro
 
