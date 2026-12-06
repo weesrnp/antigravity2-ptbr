@@ -124,7 +124,7 @@
     "marketplace": "antigravity-plugins-official",
     "name": "google-cloud-developer",
     "displayName": "Google Cloud Developer",
-    "version": "1.1.21-agy.983e4f7f",
+    "version": "1.1.21-agy.d56e161c",
     "description": "Google Cloud guidance for coding agents: first-project onboarding, authentication and credential selection, and safety-critical validation for gcloud CLI commands. Includes the Google Developer Knowledge MCP server for grounded, up-to-date Google Cloud documentation."
   },
   {
@@ -132,7 +132,7 @@
     "marketplace": "antigravity-plugins-official",
     "name": "google-developer-knowledge",
     "displayName": "Google Developer Knowledge",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "description": "Search and retrieve official documentation across Google Cloud, Gemini, Android, Firebase, Flutter, and Web. Requires Google Cloud credentials (ADC) or an API key."
   },
   {
@@ -204,7 +204,7 @@
     "marketplace": "antigravity-plugins-official",
     "name": "science-overview",
     "displayName": "Science Overview",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "description": "Antigravity for science highlights, and an overview of the main science plugins."
   },
   {
@@ -492,7 +492,7 @@
     "marketplace": "antigravity-plugins-partners",
     "name": "invideo",
     "displayName": "invideo",
-    "version": "0.1.5",
+    "version": "0.1.5-agy.e79acd56",
     "description": "Connect your agent to invideo's AI-native video editor. It trims, grades and mixes on a real timeline while you watch every change land."
   },
   {
@@ -686,6 +686,14 @@
     "displayName": "PingOne",
     "version": "1.0.0",
     "description": "Agent plugin for PingOne multi-tenant. Includes skills and a remote MCP server that lets AI agents configure and monitor your PingOne environments."
+  },
+  {
+    "id": "antigravity-plugins-partners/policymate",
+    "marketplace": "antigravity-plugins-partners",
+    "name": "policymate",
+    "displayName": "PolicyMate",
+    "version": "1.0.1",
+    "description": "Search legislation, regulation, hearings and transcripts, and read your PolicyMate feed, daily briefings and upcoming events."
   },
   {
     "id": "antigravity-plugins-partners/postman",
