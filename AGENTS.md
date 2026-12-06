@@ -5,7 +5,7 @@ Versão pt-BR de [qqxpee/antigravity2-cn](https://github.com/qqxpee/antigravity2
 ## Estado atual (2026-12-05)
 
 - A tradução está atualizada para o Antigravity 2.38.0+ (com base original no commit `08149ea`). A versão em português usa seis dicionários com 5.770 entradas e cobre 118 itens do catálogo local de plugins e servidores MCP.
-- No Windows com Node.js 26.13.0, a suíte teve 98 aprovações, zero falhas e quatro testes específicos dos lançadores macOS pulados (102 testes no total).
+- No Windows com Node.js 26.13.0, a suíte teve 106 aprovações, zero falhas e quatro testes específicos dos lançadores macOS pulados (110 testes no total).
 
 ## Escopo
 
@@ -24,7 +24,7 @@ Versão pt-BR de [qqxpee/antigravity2-cn](https://github.com/qqxpee/antigravity2
 | `src/preload_runtime.js` | Tradução do DOM em tempo de execução, regras dinâmicas e isolamento de conteúdo |
 | `src/main_patches.js` | Menus, bandeja, atualização, diálogos nativos |
 | `dicts/*.json` | Seis módulos, cerca de 5.300 entradas: `"texto em inglês": "tradução"` |
-| `scripts/` | `compare_dicts.js`, `dev_tool.js`, `ensure_localized.js` |
+| `scripts/` | `compare_dicts.js`, `dev_tool.js`, `ensure_localized.js`, `check_for_updates.js` |
 | `tests/` | Regressões com `node --test` e `jsdom` |
 
 ## Onde atualizar a tradução
