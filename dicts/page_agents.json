@@ -45,5 +45,10 @@
   "Subagent worker": "Subagente executor",
   "Subagent cleared": "Subagente limpo",
   "Subagent is blocked and needs your decision.": "O subagente está bloqueado e precisa da sua decisão.",
-  "Subagent stopped with an error before finishing.": "O subagente parou com um erro antes de concluir."
+  "Subagent stopped with an error before finishing.": "O subagente parou com um erro antes de concluir.",
+  "Personal Agents": "Agentes pessoais",
+  "Team Agents": "Agentes de equipe",
+  "Browser agents": "Agentes de navegador",
+  "Agent's description (not verified)": "Descrição do agente (não verificada)",
+  "The agent is waiting for your input.": "O agente está aguardando sua resposta."
 }

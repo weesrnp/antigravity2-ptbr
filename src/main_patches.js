@@ -1477,6 +1477,18 @@ const MAIN_PROCESS_TEXT_TABLES = {
             "`This location cannot be opened in WSL: ${winPath}`",
             "`Não é possível abrir este local no WSL: ${winPath}`"
         ]
+    ],
+    // Menu de bandeja de uso do computador (atrás da flag enable-agy-hub-cua-tray)
+    'dist/computer/desktopTrayController.js': [
+        ["needs_confirmation: 'Needs confirmation',", "needs_confirmation: 'Precisa de confirmação',"],
+        ["needs_permission: 'Needs permission',", "needs_permission: 'Precisa de permissão',"],
+        ['in_control: "You\'re in control",', "in_control: 'Você está no controle',"],
+        ["working: 'Working',", "working: 'Trabalhando',"],
+        ["label: sanitizeTrayLabel(a.actor.label) || 'Agent',", "label: sanitizeTrayLabel(a.actor.label) || 'Agente',"],
+        ["label: 'Agent',", "label: 'Agente',"],
+        ["label: 'Review in Hub',", "label: 'Revisar no Hub',"],
+        ["label: r.status === 'needs_confirmation' ? 'Deny && Stop' : 'Stop',", "label: r.status === 'needs_confirmation' ? 'Negar e parar' : 'Parar',"],
+        ["label: 'Stop all agents',", "label: 'Parar todos os agentes',"]
     ]
 };
 

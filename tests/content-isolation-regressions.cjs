@@ -1699,3 +1699,369 @@ test('v2.37.0 automations, marketplace cards, category descriptions and Global b
         ]
     );
 });
+
+test('v2.38.0 dynamic templates, Review Show more, Chrome cookie import, OAuth/Remote data and Workspace Trust translate in pt-BR', async t => {
+    const html = `
+      <div id="v238-templates">
+        <span id="t1">Always allow Slack (still asks before deleting or sending)</span>
+        <span id="t2" data-testid="api-keys-status-badge">Changes take effect after restarting Antigravity.</span>
+        <span id="t3">Clone from Remote</span>
+        <span id="t3c">Clone from Staging</span>
+        <input id="t3b" data-testid="project-selector-clone-from-remote-search" placeholder="Search Remote…" />
+        <span id="t4">Controls permissions for remote conversations.</span>
+        <span id="t4b">Controls permissions for cloud conversations.</span>
+        <span id="t5">Delete All Remote Agents Data?</span>
+        <span id="t5b">Delete All Cloud Agents Data?</span>
+        <span id="t6">Delete all Remote Agents data</span>
+        <span id="t6b">Remote Agents Data</span>
+        <span id="t7">Enter your server hostname to continue to OAuth sign-in.</span>
+        <span id="t7b">Enter your server URL to connect an account.</span>
+        <span id="t7c">Your connection expired. Enter your server URL to reconnect.</span>
+        <span id="t8">Failed to create remote project</span>
+        <span id="t8b">Failed to create staging project</span>
+        <textarea id="t9" data-testid="live-browser-tab-keys" aria-label="Keyboard input for Example"></textarea>
+        <canvas id="t10" data-testid="live-browser-tab-picture" aria-label="Live tab of Example"></canvas>
+        <span id="t11">Location: Global</span>
+        <span id="t11b">Location: us-central1</span>
+        <span id="t11c">Managed by Acme Corp</span>
+        <span id="t12">Never allow Slack</span>
+        <span id="t13">Permanently delete your remote conversations, projects, scheduled tasks, connected plugins and settings. Data in the desktop app and your Google account are not affected.</span>
+        <span id="t13b">Permanently delete your cloud conversations, projects, scheduled tasks, connected plugins and settings. Data in the desktop app and your Google account are not affected.</span>
+        <select id="t14" data-testid="computer-app-policy-select-slack" aria-label="Permission for Slack"></select>
+        <button id="t15" data-testid="computer-permissions-relaunch-hint" aria-label="Relaunch Antigravity for Screen Recording">Relaunch ↻</button>
+        <button id="t16" aria-label="Sign in to Linear (Remote)">Sign in</button>
+        <button id="t16b" aria-label="More for Linear (Remote)">More</button>
+        <span id="t17">Trust folders in MyProject?</span>
+        <button id="t18" data-testid="folder-trust-btn" aria-label="Trust C:\\Users\\wesle\\.gemini\\proj">Trust</button>
+        <button id="t19" data-testid="folder-untrust-btn" aria-label="Untrust C:\\Users\\wesle\\.gemini\\proj">Untrust</button>
+        <button id="t20" data-testid="upload-local-skill-button" aria-label="Upload my-skill to Remote">Upload</button>
+        <button id="t20b" data-testid="upload-local-skill-button">Uploading...</button>
+        <button id="rev1">Show 200 more (1,200 remaining)</button>
+        <button id="rev2">Show 1,200 more</button>
+        <span id="imp1">Imported 5 cookies for 2 sites from Chrome Default. No cookies found for foo.com in Chrome.</span>
+        <span id="imp2">Imported 1 cookie from Chrome Work and reloaded example.com.</span>
+        <span id="imp3">Imported 2 cookies for 1 site; couldn't import bar.com.</span>
+        <span id="imp4">Couldn't import cookies for 2 sites. Try again.</span>
+        <span id="imp5">No cookies found for foo.com in Chrome.</span>
+        <span id="imp6">Could not import cookies for foo.com.</span>
+        <span id="imp7">Could not check Chrome profiles.</span>
+        <span id="imp8">No local Chrome profile available. Managed and work profiles are excluded.</span>
+        <span id="cua1">Last used 12/05/2026</span>
+        <span id="cua2">Verified by Antigravity</span>
+        <span id="cua3">Allow stays disabled until the host verifies this app. You can wait, retry, or deny.</span>
+        <span id="cua4">Couldn't verify this app with Antigravity. Allow stays disabled — retry or deny.</span>
+        <span id="cua5">Approve isn't available: type this yourself.</span>
+        <span id="br1">2 banked resets available</span>
+        <span id="br2">1 banked reset available</span>
+        <button id="br3">Use banked reset (3 left)</button>
+      </div>
+    `;
+    const w = await fixture(t, html);
+    const d = w.document;
+    assert.equal(d.getElementById('t1').textContent, 'Sempre permitir Slack (ainda pergunta antes de excluir ou enviar)');
+    assert.equal(d.getElementById('t2').textContent, 'As alterações entram em vigor após reiniciar Antigravity.');
+    assert.equal(d.getElementById('t3').textContent, 'Clonar do remoto');
+    assert.equal(d.getElementById('t3c').textContent, 'Clonar de Staging');
+    assert.equal(d.getElementById('t3b').getAttribute('placeholder'), 'Pesquisar no Remoto…');
+    assert.equal(d.getElementById('t4').textContent, 'Controla as permissões das conversas remotas.');
+    assert.equal(d.getElementById('t4b').textContent, 'Controla as permissões das conversas de cloud.');
+    assert.equal(d.getElementById('t5').textContent, 'Excluir todos os dados dos agentes remotos?');
+    assert.equal(d.getElementById('t5b').textContent, 'Excluir todos os dados de Agentes Cloud?');
+    assert.equal(d.getElementById('t6').textContent, 'Excluir todos os dados dos agentes remotos');
+    assert.equal(d.getElementById('t6b').textContent, 'Dados dos agentes remotos');
+    assert.equal(d.getElementById('t7').textContent, 'Informe seu nome de host do servidor para continuar com o login OAuth.');
+    assert.equal(d.getElementById('t7b').textContent, 'Informe sua URL do servidor para conectar uma conta.');
+    assert.equal(d.getElementById('t7c').textContent, 'Sua conexão expirou. Informe sua URL do servidor para reconectar.');
+    assert.equal(d.getElementById('t8').textContent, 'Falha ao criar o projeto remoto');
+    assert.equal(d.getElementById('t8b').textContent, 'Falha ao criar o projeto staging');
+    assert.equal(d.getElementById('t9').getAttribute('aria-label'), 'Entrada de teclado para Example');
+    assert.equal(d.getElementById('t10').getAttribute('aria-label'), 'Aba ao vivo de Example');
+    assert.equal(d.getElementById('t11').textContent, 'Local: Global');
+    assert.equal(d.getElementById('t11b').textContent, 'Local: us-central1');
+    assert.equal(d.getElementById('t11c').textContent, 'Gerenciado por Acme Corp');
+    assert.equal(d.getElementById('t12').textContent, 'Nunca permitir Slack');
+    assert.equal(d.getElementById('t13').textContent, 'Exclui permanentemente suas conversas remotas, projetos, tarefas agendadas, plugins conectados e configurações. Os dados do app para computador e da sua conta Google não são afetados.');
+    assert.equal(d.getElementById('t13b').textContent, 'Exclui permanentemente suas conversas de cloud, projetos, tarefas agendadas, plugins conectados e configurações. Os dados do app para computador e da sua conta Google não são afetados.');
+    assert.equal(d.getElementById('t14').getAttribute('aria-label'), 'Permissão para Slack');
+    assert.equal(d.getElementById('t15').getAttribute('aria-label'), 'Reiniciar Antigravity para Gravação de tela');
+    assert.equal(d.getElementById('t15').textContent, 'Reiniciar ↻');
+    assert.equal(d.getElementById('t16').getAttribute('aria-label'), 'Entrar em Linear (Remoto)');
+    assert.equal(d.getElementById('t16b').getAttribute('aria-label'), 'Mais para Linear (Remoto)');
+    assert.equal(d.getElementById('t17').textContent, 'Confiar nas pastas em MyProject?');
+    assert.equal(d.getElementById('t18').getAttribute('aria-label'), 'Confiar em C:\\Users\\wesle\\.gemini\\proj');
+    assert.equal(d.getElementById('t18').textContent, 'Confiar');
+    assert.equal(d.getElementById('t19').getAttribute('aria-label'), 'Remover confiança de C:\\Users\\wesle\\.gemini\\proj');
+    assert.equal(d.getElementById('t19').textContent, 'Remover confiança');
+    assert.equal(d.getElementById('t20').getAttribute('aria-label'), 'Enviar my-skill para o Remoto');
+    assert.equal(d.getElementById('t20').textContent, 'Enviar');
+    assert.equal(d.getElementById('t20b').textContent, 'Enviando...');
+    assert.equal(d.getElementById('rev1').textContent, 'Mostrar mais 200 (1,200 restantes)');
+    assert.equal(d.getElementById('rev2').textContent, 'Mostrar mais 1,200');
+    assert.equal(d.getElementById('imp1').textContent, 'Importados 5 cookies para 2 sites de Chrome Default. Nenhum cookie encontrado para foo.com no Chrome.');
+    assert.equal(d.getElementById('imp2').textContent, 'Importado 1 cookie de Chrome Work e example.com recarregado.');
+    assert.equal(d.getElementById('imp3').textContent, 'Importados 2 cookies para 1 site; não foi possível importar bar.com.');
+    assert.equal(d.getElementById('imp4').textContent, 'Não foi possível importar cookies para 2 sites. Tente novamente.');
+    assert.equal(d.getElementById('imp5').textContent, 'Nenhum cookie encontrado para foo.com no Chrome.');
+    assert.equal(d.getElementById('imp6').textContent, 'Não foi possível importar cookies para foo.com.');
+    assert.equal(d.getElementById('imp7').textContent, 'Não foi possível verificar os perfis do Chrome.');
+    assert.equal(d.getElementById('imp8').textContent, 'Nenhum perfil local do Chrome disponível. Perfis gerenciados e de trabalho são excluídos.');
+    assert.equal(d.getElementById('cua1').textContent, 'Usado pela última vez em 12/05/2026');
+    assert.equal(d.getElementById('cua2').textContent, 'Verificado por Antigravity');
+    assert.equal(d.getElementById('cua3').textContent, 'A opção "Permitir" fica desativada até que o host verifique este app. Você pode aguardar, tentar novamente ou negar.');
+    assert.equal(d.getElementById('cua4').textContent, 'Não foi possível verificar este app com Antigravity. A opção "Permitir" fica desativada — tente novamente ou negue.');
+    assert.equal(d.getElementById('cua5').textContent, 'Não é possível aprovar: digite você mesmo.');
+    assert.equal(d.getElementById('br1').textContent, '2 redefinições acumuladas disponíveis');
+    assert.equal(d.getElementById('br2').textContent, '1 redefinição acumulada disponível');
+    assert.equal(d.getElementById('br3').textContent, 'Usar redefinição acumulada (3 restantes)');
+});
+
+test('v2.38.0 composite JSX fragments, Banked Resets, API Keys, Computer Use confirmation and contextual labels translate in pt-BR with strict isolation', async t => {
+    const w = await fixture(t, '<div id="root"></div>');
+    const doc = w.document;
+    const root = doc.getElementById('root');
+    const settle = () => new Promise(r => setTimeout(r, 40));
+
+    // 1. Replace skill modal (split nodes + protected skill name "Review")
+    const repModal = doc.createElement('div');
+    repModal.setAttribute('data-testid', 'replace-skill-modal');
+    const repInner = doc.createElement('div');
+    const repStrong = doc.createElement('strong');
+    repStrong.textContent = 'Review';
+    repInner.append(doc.createTextNode('A personal skill named '), repStrong, doc.createTextNode(' already exists. Replace it with the selected folder?'));
+    repModal.appendChild(repInner);
+    root.appendChild(repModal);
+
+    // 2. Already turned on Screen Recording?
+    const turnedOn = doc.createElement('span');
+    turnedOn.append(doc.createTextNode('Already turned on '), doc.createTextNode('Screen Recording'), doc.createTextNode('?'));
+    root.appendChild(turnedOn);
+
+    // 3. Always isn't offered for <app> (protected app name "Files")
+    const noAlways = doc.createElement('span');
+    noAlways.append(doc.createTextNode("Always isn't offered for "), doc.createTextNode('Files'), doc.createTextNode(': it can reach your messages, files or the web.'));
+    root.appendChild(noAlways);
+
+    // 4. Chrome blocked cookie access while running (split with <code>)
+    const chromeDbg = doc.createElement('div');
+    chromeDbg.setAttribute('data-testid', 'url-security-chrome-import-remote-debugging');
+    const chromeSpan = doc.createElement('span');
+    const chromeCode = doc.createElement('code');
+    chromeCode.textContent = 'chrome://inspect/#remote-debugging';
+    chromeSpan.append(doc.createTextNode('Chrome blocked cookie access while running. Open'), doc.createTextNode(' '), chromeCode, doc.createTextNode(' '), doc.createTextNode('in Chrome, turn on remote debugging, then try again.'));
+    chromeDbg.appendChild(chromeSpan);
+    root.appendChild(chromeDbg);
+
+    // 5. Import cookies from Chrome (<site>) with protected site name "Settings"
+    const impBtn = doc.createElement('button');
+    impBtn.setAttribute('data-testid', 'url-security-chrome-import-button');
+    const impBtnSpan = doc.createElement('span');
+    impBtnSpan.append(doc.createTextNode('Import cookies from Chrome ('), doc.createTextNode('Settings'), doc.createTextNode(')'));
+    impBtn.appendChild(impBtnSpan);
+    root.appendChild(impBtn);
+
+    // 6. Opened from <x> — edits here update the single shared list.
+    const openedFrom = doc.createElement('p');
+    const openedSpan = doc.createElement('span');
+    openedSpan.textContent = 'Browser';
+    openedFrom.append(doc.createTextNode('Opened from '), openedSpan, doc.createTextNode(' '), doc.createTextNode('— edits here update the single shared list.'));
+    root.appendChild(openedFrom);
+
+    // 7. This permanently deletes all of your <agents> ... (6 split text nodes)
+    const delAllP = doc.createElement('p');
+    delAllP.append(
+        doc.createTextNode('This permanently deletes all of your '),
+        doc.createTextNode('Remote Agents'),
+        doc.createTextNode(' conversations, projects, scheduled tasks, connected plugins and settings, and stops any running '),
+        doc.createTextNode('remote agents'),
+        doc.createTextNode(". It can't be undone. Data in the desktop app and your Google account are not affected, and you can keep using "),
+        doc.createTextNode('Remote Agents'),
+        doc.createTextNode(' afterwards.')
+    );
+    root.appendChild(delAllP);
+
+    // 8. Banked Reset confirm modal (plural + singular/none)
+    const brDesc = doc.createElement('div');
+    brDesc.setAttribute('data-testid', 'banked-reset-confirm-description');
+    const brP1 = doc.createElement('p');
+    const brCov1 = doc.createElement('span'); brCov1.textContent = 'Gemini 5-hour and weekly limits';
+    const brName1 = doc.createElement('span'); brName1.textContent = 'Gemini quota reset';
+    const brRem1 = doc.createElement('span'); brRem1.textContent = '2 banked resets';
+    brP1.append(
+        doc.createTextNode('This will restore your'), doc.createTextNode(' '), brCov1, doc.createTextNode(' '),
+        doc.createTextNode('back to 100% using your'), doc.createTextNode(' '),
+        doc.createTextNode('soonest-expiring banked reset'), doc.createTextNode(' '),
+        doc.createTextNode('('), brName1, doc.createTextNode(', expires May 15'), doc.createTextNode('). You will have'), doc.createTextNode(' '),
+        brRem1, doc.createTextNode(' '), doc.createTextNode('remaining afterwards.')
+    );
+    const brP2 = doc.createElement('p');
+    const brCov2 = doc.createElement('span'); brCov2.textContent = 'Gemini 5-hour limit';
+    const brName2 = doc.createElement('span'); brName2.textContent = 'Gemini quota reset';
+    const brRem2 = doc.createElement('span'); brRem2.textContent = 'no banked resets';
+    brP2.append(
+        doc.createTextNode('This will restore your'), doc.createTextNode(' '), brCov2, doc.createTextNode(' '),
+        doc.createTextNode('back to 100% using your'), doc.createTextNode(' '),
+        doc.createTextNode('banked reset'), doc.createTextNode(' '),
+        doc.createTextNode('('), brName2, doc.createTextNode('). You will have'), doc.createTextNode(' '),
+        brRem2, doc.createTextNode(' '), doc.createTextNode('remaining afterwards.')
+    );
+    brDesc.append(brP1, brP2);
+    root.appendChild(brDesc);
+
+    // 9. Uploading <strong>Review</strong>...
+    const uplSpan = doc.createElement('span');
+    uplSpan.className = 'truncate';
+    const uplStrong = doc.createElement('strong');
+    uplStrong.textContent = 'Review';
+    uplSpan.append(doc.createTextNode('Uploading'), doc.createTextNode(' '), uplStrong, doc.createTextNode('...'));
+    root.appendChild(uplSpan);
+
+    // 10. Banked reset offer hint
+    const brHint1 = doc.createElement('span');
+    brHint1.setAttribute('data-testid', 'banked-reset-offer-hint');
+    const brHintStrong = doc.createElement('strong'); brHintStrong.textContent = 'Pro Reset';
+    brHint1.append(doc.createTextNode('You have'), doc.createTextNode(' '), brHintStrong, doc.createTextNode(' '), doc.createTextNode('— use it now to restore 100%.'));
+    const brHint2 = doc.createElement('span');
+    brHint2.setAttribute('data-testid', 'banked-reset-offer-hint');
+    brHint2.append(doc.createTextNode('You have a banked reset'), doc.createTextNode(' '), doc.createTextNode('— use it now to restore 100%.'));
+    root.append(brHint1, brHint2);
+
+    // 11. You're in control & Open to approve
+    const ctrl1 = doc.createElement('div');
+    ctrl1.append(doc.createTextNode("You're in control — the agent has stopped. Finish in"), doc.createTextNode(' '), doc.createTextNode('Files'), doc.createTextNode(', then message the agent if you want it to continue.'));
+    const ctrl2 = doc.createElement('div');
+    ctrl2.append(doc.createTextNode("You're in control — the agent has stopped. Finish in"), doc.createTextNode(' '), doc.createTextNode('the app'), doc.createTextNode(', then message the agent if you want it to continue.'));
+    const appr1 = doc.createElement('div');
+    appr1.append(doc.createTextNode('Allow deleting file?'), doc.createTextNode(' '), doc.createTextNode('Open '), doc.createTextNode('Terminal'), doc.createTextNode(' to approve or take over.'));
+    const appr2 = doc.createElement('div');
+    appr2.append(doc.createTextNode('A sensitive action is waiting.'), doc.createTextNode(' '), doc.createTextNode('Open '), doc.createTextNode('the app'), doc.createTextNode(' to approve or take over.'));
+    root.append(ctrl1, ctrl2, appr1, appr2);
+
+    // 12. API Keys composite subtitle & Banked Resets count/row
+    const apiSec = doc.createElement('div');
+    apiSec.setAttribute('data-testid', 'api-keys-section');
+    const apiSub = doc.createElement('p');
+    const apiLink = doc.createElement('a'); apiLink.textContent = 'your Google AI Studio key';
+    apiSub.append(doc.createTextNode('Add '), apiLink, doc.createTextNode(' to use Gemini models at API pricing for chats on this computer.'));
+    apiSec.appendChild(apiSub);
+    const brCnt1 = doc.createElement('span');
+    brCnt1.setAttribute('data-testid', 'banked-resets-count');
+    brCnt1.append(doc.createTextNode('1'), doc.createTextNode(' available'));
+    const brCnt2 = doc.createElement('span');
+    brCnt2.setAttribute('data-testid', 'banked-resets-count');
+    brCnt2.append(doc.createTextNode('3'), doc.createTextNode(' available'));
+    const brRow = doc.createElement('div');
+    brRow.setAttribute('data-testid', 'banked-reset-row-r1');
+    const brBadge = doc.createElement('span'); brBadge.textContent = '2 left';
+    const brRowDesc = doc.createElement('span');
+    brRowDesc.append(doc.createTextNode('Gemini 5h + Weekly'), doc.createTextNode(' · Expires May 15 (3d left)'));
+    brRow.append(brBadge, brRowDesc);
+    root.append(apiSec, brCnt1, brCnt2, brRow);
+
+    // 13. Scoped contextual words (Always, Action/Element/Site/To/Verified, Trust/Untrust, Import, Queued, Hidden, Location)
+    const scopedBox = doc.createElement('div');
+    scopedBox.innerHTML = `
+      <div data-testid="computer-app-policy-always-slack">Always</div>
+      <div id="d3-card" class="flex flex-col gap-1 rounded-lg border p-2">
+        <div id="d3-ver" class="font-medium">Verified</div>
+        <div class="flex gap-1.5"><span id="d3-act-l" class="shrink-0 text-secondary-foreground">Action:</span><span id="d3-act-v">Delete · click</span></div>
+        <div class="flex gap-1.5"><span id="d3-el-l" class="shrink-0 text-secondary-foreground">Element:</span><span>Submit</span></div>
+        <div class="flex gap-1.5"><span id="d3-site-l" class="shrink-0 text-secondary-foreground">Site:</span><span>example.com</span></div>
+        <div class="flex gap-1.5"><span id="d3-to-l" class="shrink-0 text-secondary-foreground">To:</span><span id="d3-to-v">not available</span></div>
+      </div>
+      <button id="wt-confirm" data-testid="workspace-trust-confirm-btn">Trust</button>
+      <button id="wt-banner" data-testid="workspace-trust-banner-trust-btn">Trust</button>
+      <ul><li data-site="example.com"><button id="site-imp" aria-label="Import cookies for example.com">Import</button><button id="site-upd" aria-label="Update cookies for example.com">Update</button></li></ul>
+      <div data-testid="session-delivery-chip" data-delivery-state="pending"><span id="chip-q">Queued</span></div>
+      <div class="flex flex-col"><div><span>Email</span></div><span id="email-hid" class="text-sm text-muted-foreground">Hidden</span></div>
+      <div class="flex items-center gap-2"><span id="loc-lbl" class="text-secondary-foreground">Location</span><button role="combobox" aria-labelledby="loc-lbl">Local</button></div>
+    `;
+    // Split D3 labels into two text nodes ("Action" + ":") matching React JSX
+    for (const [id, lbl] of [['d3-act-l', 'Action'], ['d3-el-l', 'Element'], ['d3-site-l', 'Site'], ['d3-to-l', 'To']]) {
+        const el = scopedBox.querySelector('#' + id);
+        el.textContent = '';
+        el.append(doc.createTextNode(lbl), doc.createTextNode(':'));
+    }
+    root.appendChild(scopedBox);
+
+    // 14. Strict isolation assertions: plain words outside containers, HTTP Location header, code blocks & AI replies
+    const isoBox = doc.createElement('div');
+    isoBox.innerHTML = [
+        '<span id="iso-always">Always</span>',
+        '<span id="iso-action">Action</span>',
+        '<span id="iso-element">Element</span>',
+        '<span id="iso-site">Site</span>',
+        '<span id="iso-trust">Trust</span>',
+        '<span id="iso-untrust">Untrust</span>',
+        '<span id="iso-import">Import</span>',
+        '<span id="iso-queued">Queued</span>',
+        '<span id="iso-hidden">Hidden</span>',
+        '<span id="iso-location">Location</span>',
+        '<span id="iso-http-loc">Location: https://example.com/auth</span>',
+        '<span id="iso-verified">Verified</span>',
+        '<span id="iso-uploading">Uploading</span>',
+        '<span id="iso-youhave">You have</span>',
+        '<span id="iso-opened">Opened from</span>',
+        '<div id="iso-ai" data-testid="planner-response-text"><span>Trust folders in MyProject?</span>|<span>Always allow Slack (still asks before deleting or sending)</span>|<span>Show 200 more (1,200 remaining)</span></div>',
+        '<pre id="iso-code"><code>Clone from Remote\nLocation: Global\n2 banked resets available</code></pre>'
+    ].join('');
+    root.appendChild(isoBox);
+
+    await settle();
+
+    assert.equal(repInner.textContent, 'Já existe uma habilidade pessoal chamada Review. Substituí-la pela pasta selecionada?');
+    assert.equal(turnedOn.textContent, 'Já ativou Gravação de tela?');
+    assert.equal(noAlways.textContent, 'A opção "Sempre" não está disponível para Files: este app pode acessar suas mensagens, arquivos ou a web.');
+    assert.equal(chromeSpan.textContent, 'O Chrome bloqueou o acesso aos cookies enquanto está em execução. Abra chrome://inspect/#remote-debugging no Chrome, ative a depuração remota e tente novamente.');
+    assert.equal(impBtnSpan.textContent, 'Importar cookies do Chrome (Settings)');
+    assert.equal(openedFrom.textContent, 'Aberto a partir de Navegador — as edições aqui atualizam a única lista compartilhada.');
+    assert.equal(delAllP.textContent, 'Isso exclui permanentemente tudo o que está em Agentes remotos (conversas, projetos, tarefas agendadas, plugins conectados e configurações) e interrompe quaisquer agentes remotos em execução. Esta ação não pode ser desfeita. Os dados no aplicativo para computador e na sua conta Google não são afetados, e você poderá continuar usando Agentes remotos depois.');
+    assert.equal(brP1.textContent, 'Isso restaurará seus limites de 5 horas e semanal do Gemini para 100% usando sua redefinição acumulada que expira primeiro (Redefinição de cota do Gemini, expira em 15 de maio). Você terá 2 redefinições acumuladas restantes depois.');
+    assert.equal(brP2.textContent, 'Isso restaurará seu limite de 5 horas do Gemini para 100% usando sua redefinição acumulada (Redefinição de cota do Gemini). Você não terá nenhuma redefinição acumulada restante depois.');
+    assert.equal(uplSpan.textContent, 'Enviando Review...');
+    assert.equal(brHint1.textContent, 'Você tem Pro Reset — use agora para restaurar 100%.');
+    assert.equal(brHint2.textContent, 'Você tem uma redefinição acumulada — use agora para restaurar 100%.');
+    assert.equal(ctrl1.textContent, 'Você está no controle — o agente parou. Conclua em Files, depois envie uma mensagem ao agente se quiser que ele continue.');
+    assert.equal(ctrl2.textContent, 'Você está no controle — o agente parou. Conclua no app, depois envie uma mensagem ao agente se quiser que ele continue.');
+    assert.equal(appr1.textContent, 'Permitir deleting file? Abra Terminal para aprovar ou assumir o controle.');
+    assert.equal(appr2.textContent, 'Uma ação sensível está aguardando. Abra o app para aprovar ou assumir o controle.');
+    assert.equal(apiSub.textContent, 'Adicione sua chave do Google AI Studio para usar modelos Gemini com cobrança de API em conversas neste computador.');
+    assert.equal(brCnt1.textContent, '1 disponível');
+    assert.equal(brCnt2.textContent, '3 disponíveis');
+    assert.equal(brBadge.textContent, '2 restantes');
+    assert.equal(brRowDesc.textContent, 'Gemini 5h + Semanal · Expira em 15 de maio (3 dias restantes)');
+
+    assert.equal(scopedBox.querySelector('[data-testid="computer-app-policy-always-slack"]').textContent, 'Sempre');
+    assert.equal(scopedBox.querySelector('#d3-ver').textContent, 'Verificado');
+    assert.equal(scopedBox.querySelector('#d3-act-l').textContent, 'Ação:');
+    assert.equal(scopedBox.querySelector('#d3-act-v').textContent, 'Excluir · click');
+    assert.equal(scopedBox.querySelector('#d3-el-l').textContent, 'Elemento:');
+    assert.equal(scopedBox.querySelector('#d3-site-l').textContent, 'Site:');
+    assert.equal(scopedBox.querySelector('#d3-to-l').textContent, 'Para:');
+    assert.equal(scopedBox.querySelector('#d3-to-v').textContent, 'não disponível');
+    assert.equal(scopedBox.querySelector('#wt-confirm').textContent, 'Confiar');
+    assert.equal(scopedBox.querySelector('#wt-banner').textContent, 'Confiar');
+    assert.equal(scopedBox.querySelector('#site-imp').textContent, 'Importar');
+    assert.equal(scopedBox.querySelector('#site-imp').getAttribute('aria-label'), 'Importar cookies de example.com');
+    assert.equal(scopedBox.querySelector('#site-upd').getAttribute('aria-label'), 'Atualizar cookies de example.com');
+    assert.equal(scopedBox.querySelector('#chip-q').textContent, 'Na fila');
+    assert.equal(scopedBox.querySelector('#email-hid').textContent, 'Oculto');
+    assert.equal(scopedBox.querySelector('#loc-lbl').textContent, 'Local');
+
+    assert.equal(doc.getElementById('iso-always').textContent, 'Always');
+    assert.equal(doc.getElementById('iso-action').textContent, 'Action');
+    assert.equal(doc.getElementById('iso-element').textContent, 'Element');
+    assert.equal(doc.getElementById('iso-site').textContent, 'Site');
+    assert.equal(doc.getElementById('iso-trust').textContent, 'Trust');
+    assert.equal(doc.getElementById('iso-untrust').textContent, 'Untrust');
+    assert.equal(doc.getElementById('iso-import').textContent, 'Import');
+    assert.equal(doc.getElementById('iso-queued').textContent, 'Queued');
+    assert.equal(doc.getElementById('iso-hidden').textContent, 'Hidden');
+    assert.equal(doc.getElementById('iso-location').textContent, 'Location');
+    assert.equal(doc.getElementById('iso-http-loc').textContent, 'Location: https://example.com/auth');
+    assert.equal(doc.getElementById('iso-verified').textContent, 'Verified');
+    assert.equal(doc.getElementById('iso-uploading').textContent, 'Uploading');
+    assert.equal(doc.getElementById('iso-youhave').textContent, 'You have');
+    assert.equal(doc.getElementById('iso-opened').textContent, 'Opened from');
+    assert.equal(doc.getElementById('iso-ai').textContent, 'Trust folders in MyProject?|Always allow Slack (still asks before deleting or sending)|Show 200 more (1,200 remaining)');
+    assert.equal(doc.getElementById('iso-code').textContent, 'Clone from Remote\nLocation: Global\n2 banked resets available');
+});

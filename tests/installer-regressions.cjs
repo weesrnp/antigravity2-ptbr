@@ -1495,3 +1495,42 @@ test('Windows relaunch sets spawn cwd to installDir so installer folder is not l
     assert.equal(spawned[0].opts.stdio, 'ignore');
     assert.equal(spawned[0].opts.cwd, path.resolve(fakeInstall));
 });
+
+test('patchMainProcessModule translates v2.38.0 desktopTrayController.js labels idempotently in pt-BR', () => {
+    const { MAIN_PROCESS_PATCH_TARGETS } = require('../src/main_patches');
+    assert.ok(MAIN_PROCESS_PATCH_TARGETS.includes('dist/computer/desktopTrayController.js'));
+    const src = [
+        'const STATUS_TEXT = {',
+        "    needs_confirmation: 'Needs confirmation',",
+        "    needs_permission: 'Needs permission',",
+        '    in_control: "You\'re in control",',
+        "    working: 'Working',",
+        '};',
+        'function sanitizeTrayLabel(s) { return s || ""; }',
+        'function build(a, r) {',
+        '    return {',
+        "        row: { label: sanitizeTrayLabel(a.actor.label) || 'Agent', },",
+        "        pending: { label: 'Agent', },",
+        "        review: { label: 'Review in Hub', },",
+        "        stop: { label: r.status === 'needs_confirmation' ? 'Deny && Stop' : 'Stop', },",
+        "        stopAll: { label: 'Stop all agents', },",
+        '        STATUS_TEXT',
+        '    };',
+        '}',
+        'return build({ actor: { label: "" } }, { status: "needs_confirmation" });'
+    ].join('\n');
+    const patched = patchMainProcessModule('dist/computer/desktopTrayController.js', src);
+    assert.equal(patchMainProcessModule('dist/computer/desktopTrayController.js', patched), patched, 'reaplicação deve ser idempotente');
+    const out = new Function(patched)();
+    assert.equal(out.row.label, 'Agente');
+    assert.equal(out.pending.label, 'Agente');
+    assert.equal(out.review.label, 'Revisar no Hub');
+    assert.equal(out.stop.label, 'Negar e parar');
+    assert.equal(out.stopAll.label, 'Parar todos os agentes');
+    assert.deepEqual(out.STATUS_TEXT, {
+        needs_confirmation: 'Precisa de confirmação',
+        needs_permission: 'Precisa de permissão',
+        in_control: 'Você está no controle',
+        working: 'Trabalhando'
+    });
+});

@@ -414,5 +414,22 @@
   "Reduce Antigravity task latency with batched search, atomic multi-hunk edits, symbol-aware slice reading, concurrent checks, and fast session snapshots.": "Reduza a latência das tarefas no Antigravity com buscas em lote, edições atômicas em múltiplos blocos, leitura por trecho ciente de símbolos, verificações simultâneas e snapshots rápidos de sessão.",
   "Native UI enhancements, Codex-style stage updates and compact layout, session branching, context telemetry, and usage dashboard for Antigravity 2.0.": "Melhorias nativas de interface, atualizações de etapas estilo Codex e layout compacto, ramificação de sessão, telemetria de contexto e painel de uso para o Antigravity 2.0.",
   "Matt Pocock's agent skills for real engineering: grilling, spec/ticket flows, TDD, code review, domain modelling and more. Plug-and-play, not vibe coding.": "Habilidades de agente de Matt Pocock para engenharia real: sabatina técnica, fluxos de especificação/ticket, TDD, revisão de código, modelagem de domínio e mais. Pronto para usar, sem improviso.",
-  "Lazy senior dev mode. Forces the simplest, shortest solution that actually works: YAGNI, stdlib first, no unrequested abstractions.": "Modo dev sênior preguiçoso. Impõe a solução mais simples e curta que realmente funciona: YAGNI, biblioteca padrão primeiro, sem abstrações não solicitadas."
+  "Lazy senior dev mode. Forces the simplest, shortest solution that actually works: YAGNI, stdlib first, no unrequested abstractions.": "Modo dev sênior preguiçoso. Impõe a solução mais simples e curta que realmente funciona: YAGNI, biblioteca padrão primeiro, sem abstrações não solicitadas.",
+  "Search legislation, regulation, hearings and transcripts, and read your PolicyMate feed, daily briefings and upcoming events.": "Pesquise legislação, regulamentação, audiências e transcrições, e leia seu feed do PolicyMate, boletins diários e próximos eventos.",
+  "Add Skill": "Adicionar habilidade",
+  "Added customizations are available in new conversations": "As personalizações adicionadas ficam disponíveis em novas conversas",
+  "Copy OAuth redirect URI": "Copiar URI de redirecionamento OAuth",
+  "Could not load plugin panels": "Não foi possível carregar os painéis de plugins",
+  "Could not load plugin panels.": "Não foi possível carregar os painéis de plugins.",
+  "Could not load the plugin panel.": "Não foi possível carregar o painel do plugin.",
+  "Could not start the plugin panel.": "Não foi possível iniciar o painel do plugin.",
+  "Falcon MCP server URL": "URL do servidor MCP do Falcon",
+  "If your server requires an OAuth redirect URI, register:": "Se o seu servidor exigir uma URI de redirecionamento OAuth, registre:",
+  "Open sign-in page": "Abrir página de login",
+  "Plugin panel is stopped.": "O painel do plugin está parado.",
+  "Plugin panel is unavailable.": "O painel do plugin está indisponível.",
+  "Replace Skill": "Substituir habilidade",
+  "Sign in to an app once and your agent can use it on any device. Newly connected apps are available in new conversations. Open an app to see the account it uses or to disconnect it.": "Entre em um app uma vez e seu agente poderá usá-lo em qualquer dispositivo. Apps recém-conectados ficam disponíveis em novas conversas. Abra um app para ver a conta usada por ele ou desconectá-lo.",
+  "Your CrowdStrike Falcon MCP server URL": "URL do seu servidor MCP do CrowdStrike Falcon",
+  "Your sign-in page was opened in a new browser tab. If your browser blocked the popup, open it directly below.": "Sua página de login foi aberta em uma nova aba do navegador. Se o navegador bloqueou o pop-up, abra-a diretamente abaixo."
 }

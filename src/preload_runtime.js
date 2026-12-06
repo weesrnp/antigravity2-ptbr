@@ -1089,13 +1089,89 @@
         return prefix + verb + m[3];
     }
 
+    function translateSurfaceLabel(raw, lower = false) {
+        const s = norm(raw);
+        if (/^remote$/i.test(s)) return lower ? 'remoto' : 'Remoto';
+        return s;
+    }
+
+    function translateAgentsLabel(raw, lower = false) {
+        const s = norm(raw);
+        if (/^remote\s+agents$/i.test(s)) return lower ? 'agentes remotos' : 'Agentes remotos';
+        const m = s.match(/^(.+?)\s+agents$/i);
+        if (m) return (lower ? 'agentes ' : 'Agentes ') + m[1].trim();
+        return s;
+    }
+
+    function translateGeminiWindowToken(tok) {
+        const t = tok.trim();
+        if (/^daily$/i.test(t)) return 'diário';
+        if (/^weekly$/i.test(t)) return 'semanal';
+        const m = t.match(/^(\d+)-(hour|day|week|minute)s?$/i);
+        if (m) {
+            const one = Number(m[1]) === 1;
+            const u = m[2].toLowerCase();
+            const uPt = u === 'hour' ? (one ? 'hora' : 'horas')
+                : u === 'day' ? (one ? 'dia' : 'dias')
+                : u === 'week' ? (one ? 'semana' : 'semanas')
+                : (one ? 'minuto' : 'minutos');
+            return 'de ' + m[1] + ' ' + uPt;
+        }
+        return t;
+    }
+
+    function translateGeminiCoverageLong(raw) {
+        const s = norm(raw);
+        if (/^Gemini limits$/i.test(s)) return 'limites do Gemini';
+        const m = s.match(/^Gemini\s+(.+?)\s+(limits?)$/i);
+        if (!m) return null;
+        const isPlural = /^limits$/i.test(m[2]);
+        const body = m[1]
+            .split(/\s+and\s+/i)
+            .map(part => part.split(/\s*,\s*/).map(translateGeminiWindowToken).join(', '))
+            .join(' e ');
+        return (isPlural ? 'limites ' : 'limite ') + body + ' do Gemini';
+    }
+
+    function translateGeminiCoverageShort(raw) {
+        const s = norm(raw);
+        if (/^Gemini limits$/i.test(s)) return 'Limites do Gemini';
+        const m = s.match(/^Gemini\s+(.+)$/i);
+        if (!m) return null;
+        const parts = m[1].split(/\s*\+\s*/).map(p => {
+            const t = p.trim();
+            if (/^Daily$/i.test(t)) return 'Diário';
+            if (/^Weekly$/i.test(t)) return 'Semanal';
+            return t;
+        });
+        return 'Gemini ' + parts.join(' + ');
+    }
+
+    function translateOAuthFieldLabel(raw) {
+        const s = norm(raw);
+        const low = s.toLowerCase();
+        if (low === 'server hostname') return 'seu nome de host do servidor';
+        if (low === 'server url') return 'sua URL do servidor';
+        const t = lookupDict(s) || s;
+        const fem = /\b(?:url|chave|senha|conta|credencial)\b/i.test(t);
+        return (fem ? 'sua ' : 'seu ') + t;
+    }
+
+    function translateChromeImportTarget(raw) {
+        const s = norm(raw);
+        const m = s.match(/^(\d+)\s+sites?$/i);
+        if (m) return m[1] + (Number(m[1]) === 1 ? ' site' : ' sites');
+        return s;
+    }
+
     const DYNAMIC_RULES = [
         // Expandir / recolher detalhes da lista
         // As reticências seguem o texto original: "Show 3 more" não ganha "..."
-        [/^Show\s+(\d+)\s+more(\s+(results?|items?|commands?|options?))?(\.\.\.|…)?$/i, (m, num, p2, type, ell) => {
+        [/^Show\s+(\d[\d,.]*)\s+more\s*\((\d[\d,.]*)\s+remaining\)$/i, (m, count, rem) => 'Mostrar mais ' + count + ' (' + rem + (rem.replace(/[,.]/g, '') === '1' ? ' restante)' : ' restantes)')],
+        [/^Show\s+(\d[\d,.]*)\s+more(\s+(results?|items?|commands?|options?))?(\.\.\.|…)?$/i, (m, num, p2, type, ell) => {
             const tail = ell || '';
             if (type) {
-                const one = Number(num) === 1;
+                const one = Number(num.replace(/[,.]/g, '')) === 1;
                 if (/result/i.test(type)) return ('Mostrar mais ' + num + (one ? ' resultado' : ' resultados')) + tail;
                 if (/command/i.test(type)) return ('Mostrar mais ' + num + (one ? ' comando' : ' comandos')) + tail;
                 if (/item/i.test(type)) return ('Mostrar mais ' + num + (one ? ' item' : ' itens')) + tail;
@@ -1551,6 +1627,7 @@
         [/^Edit\s+(.+?)\s+name$/i, (m, target) => "Editar nome de " + target],
         [/^Failed to archive\s+(.+)$/i, (m, target) => "Falha ao arquivar " + target],
         [/^Failed to create project:\s*(.+)$/i, (m, err) => "Falha ao criar o projeto: " + err],
+        [/^Failed to create\s+(.+?)\s+project\.?$/i, (m, surf) => (/^remote$/i.test(surf.trim()) ? "Falha ao criar o projeto remoto" : ("Falha ao criar o projeto " + surf.trim())) + (/\.$/.test(m.trim()) ? "." : "")],
         [/^Failed to create\s+(.+?)\.?$/i, (m, target) => "Falha ao criar " + target],
         [/^Failed to delete\s+([^:]+):\s*(.+)$/i, (m, target, err) => "Falha ao excluir " + target + ": " + err],
         [/^Failed to delete\s+([^:"]+?)\.?$/i, (m, target) => {
@@ -1576,7 +1653,7 @@
         [/^Make\s+(.+?)\s+the default\s+(.+?)\s+account$/i, (m, acc, provider) => "Tornar " + acc + " a conta padrão de " + provider],
         [/^Manage\s+(.+?)\s+app settings\.?$/i, (m, app) => "Gerenciar configurações do app " + app + "."],
         [/^More actions for\s+(.+)$/i, (m, target) => "Mais ações para " + target],
-        [/^More for\s+(.+)$/i, (m, target) => "Mais para " + target],
+        [/^More for\s+(.+)$/i, (m, target) => "Mais para " + target.replace(/\s*\(Remote\)$/i, " (Remoto)")],
         [/^Move to Group:\s*(.+)$/i, (m, grp) => "Mover para o grupo: " + grp],
         [/^New secret for\s+(.+)$/i, (m, name) => "Novo segredo para " + name],
         [/^No\s+(plugins|skills|rules|agents|bundles|sites|results|items|servers|commands|hosts|conversations|workflows|shortcuts|apps|files|folders|projects|workspaces|mcp servers|models|extensions|tools)\s+found for(?:\s+"([^"]*)"\s*\.?|\s*:?\s*)$/i, (m, kind, query) => {
@@ -1656,6 +1733,7 @@
         [/^Shortcut\s+(.+?)\s+for\s+(.+)$/i, (m, key, cmd) => "Atalho " + key + " para " + (lookupDict(cmd) || cmd)],
         [/^Show\s+(.+?)\s+in folder$/i, (m, item) => "Mostrar " + item + " na pasta"],
         [/^Sign in to\s+(.+?)\s+remotely$/i, (m, target) => "Entrar em " + target + " remotamente"],
+        [/^Sign in to\s+(.+?)\s+\(([^)]+)\)$/i, (m, target, surf) => "Entrar em " + target + " (" + translateSurfaceLabel(surf) + ")"],
         [/^Sign in to\s+(.+)$/i, (m, target) => "Entrar em " + target],
         [/^Stop\s+(\d+)\s+selected$/i, (m, n) => "Parar " + n + (Number(n) === 1 ? " selecionado" : " selecionados")],
         [/^Switch environment\s*\((.+)\)$/i, (m, env) => "Alternar ambiente (" + env + ")"],
@@ -2219,6 +2297,89 @@
             ? ('Não foi possível buscar o título do link do ' + provider + '.')
             : 'Não foi possível buscar o título do link.'],
         [/^(Global:\s*)?(Installed in|Included by)\s+(.+)$/i, (m, g, kind, rest) => (g ? 'Global: ' : '') + (/^Installed/i.test(kind) ? 'Instalado em ' : 'Incluído por ') + rest],
+
+        // Modelos de interação dinâmica v2.38.0 (uso do computador, chaves de API, redefinições acumuladas, cookies do Chrome, confiança de espaço de trabalho e agentes remotos)
+        [/^Always allow\s+(.+?)\s+\(still asks before deleting or sending\)$/i, (m, app) => 'Sempre permitir ' + app + ' (ainda pergunta antes de excluir ou enviar)'],
+        [/^Never allow\s+(.+)$/i, (m, app) => 'Nunca permitir ' + app],
+        [/^Permission for\s+(.+)$/i, (m, app) => 'Permissão para ' + app],
+        [/^Relaunch\s+(.+?)\s+for\s+(.+)$/i, (m, app, perm) => {
+            const pTrim = perm.trim();
+            const pPt = /^Screen Recording$/i.test(pTrim) ? 'Gravação de tela'
+                : (/^Accessibility$/i.test(pTrim) ? 'Acessibilidade' : (lookupDict(pTrim) || pTrim));
+            return 'Reiniciar ' + app + ' para ' + pPt;
+        }],
+        [/^Relaunch\s*↻$/i, () => 'Reiniciar ↻'],
+        [/^Changes take effect after restarting\s+(.+?)\.?$/i, (m, app) => 'As alterações entram em vigor após reiniciar ' + app + (/\.$/.test(m.trim()) ? '.' : '')],
+        [/^Clone from\s+(.+)$/i, (m, surf) => /^remote$/i.test(surf.trim()) ? 'Clonar do remoto' : ('Clonar de ' + surf.trim())],
+        [/^Search\s+Remote(\.\.\.|…)?$/i, (m, ell) => 'Pesquisar no Remoto' + (ell || '')],
+        [/^Controls permissions for\s+(.+?)\s+conversations\.?$/i, (m, surf) => (/^remote$/i.test(surf.trim()) ? 'Controla as permissões das conversas remotas' : ('Controla as permissões das conversas de ' + surf.trim())) + (/\.$/.test(m.trim()) ? '.' : '')],
+        [/^Delete All\s+(.+?)\s+Data\?$/i, (m, agents) => /^remote\s+agents$/i.test(agents.trim()) ? 'Excluir todos os dados dos agentes remotos?' : ('Excluir todos os dados de ' + translateAgentsLabel(agents) + '?')],
+        [/^Delete all\s+(.+?)\s+data$/i, (m, agents) => /^remote\s+agents$/i.test(agents.trim()) ? 'Excluir todos os dados dos agentes remotos' : ('Excluir todos os dados de ' + translateAgentsLabel(agents))],
+        [/^(.+?\s+Agents)\s+Data$/, (m, agents) => /^remote\s+agents$/i.test(agents.trim()) ? 'Dados dos agentes remotos' : ('Dados de ' + translateAgentsLabel(agents))],
+        [/^Permanently delete your\s+(.+?)\s+conversations,\s*projects,\s*scheduled tasks,\s*connected plugins and settings\.\s*Data in the desktop app and your Google account are not affected\.?$/i, (m, surf) => (/^remote$/i.test(surf.trim())
+            ? 'Exclui permanentemente suas conversas remotas, projetos, tarefas agendadas, plugins conectados e configurações. Os dados do app para computador e da sua conta Google não são afetados.'
+            : ('Exclui permanentemente suas conversas de ' + surf.trim() + ', projetos, tarefas agendadas, plugins conectados e configurações. Os dados do app para computador e da sua conta Google não são afetados.'))],
+        [/^This permanently deletes all of your\s+(.+?)\s+conversations,\s*projects,\s*scheduled tasks,\s*connected plugins and settings,\s*and stops any running\s+(.+?)\.\s*It can['’]t be undone\.\s*Data in the desktop app and your Google account are not affected,\s*and you can keep using\s+(.+?)\s+afterwards\.?$/i, (m, a1, a2, a3) => 'Isso exclui permanentemente tudo o que está em ' + translateAgentsLabel(a1) + ' (conversas, projetos, tarefas agendadas, plugins conectados e configurações) e interrompe quaisquer ' + translateAgentsLabel(a2, true) + ' em execução. Esta ação não pode ser desfeita. Os dados no aplicativo para computador e na sua conta Google não são afetados, e você poderá continuar usando ' + translateAgentsLabel(a3) + ' depois.'],
+        [/^Enter your\s+(.+?)\s+to continue to OAuth sign-in\.?$/i, (m, field) => 'Informe ' + translateOAuthFieldLabel(field) + ' para continuar com o login OAuth.'],
+        [/^Your connection expired\.\s*Enter your\s+(.+?)\s+to reconnect\.?$/i, (m, field) => 'Sua conexão expirou. Informe ' + translateOAuthFieldLabel(field) + ' para reconectar.'],
+        [/^Enter your\s+(.+?)\s+to connect an account\.?$/i, (m, field) => 'Informe ' + translateOAuthFieldLabel(field) + ' para conectar uma conta.'],
+        [/^Continue to Sign In$/i, () => 'Continuar para entrar'],
+        [/^Keyboard input for\s+(.+)$/i, (m, target) => 'Entrada de teclado para ' + target],
+        [/^Live tab of\s+(.+)$/i, (m, target) => 'Aba ao vivo de ' + target],
+        [/^Location:\s*(.+)$/i, (m, loc) => {
+            const lTrim = loc.trim();
+            if (/^(?:https?:\/\/|\/)/i.test(lTrim)) return m;
+            return 'Local: ' + (/^global$/i.test(lTrim) ? 'Global' : (lookupDict(lTrim) || lTrim));
+        }],
+        [/^Managed by\s+(.+)$/, (m, org) => (org.trim().length > 60 || /[.!?]$/.test(org.trim())) ? m : ('Gerenciado por ' + org.trim())],
+        [/^Trust folders in\s+(.+?)\?$/i, (m, proj) => 'Confiar nas pastas em ' + proj + '?'],
+        [/^Trust\s+((?:[a-zA-Z]:[\\/]|\/|~\/).+)$/i, (m, p) => 'Confiar em ' + p],
+        [/^Untrust\s+(.+)$/i, (m, p) => 'Remover confiança de ' + p],
+        [/^Upload\s+(.+?)\s+to\s+Remote$/i, (m, name) => 'Enviar ' + name + ' para o Remoto'],
+        [/^A personal skill named\s+(.+?)\s+already exists\.\s*Replace it with the selected folder\?$/i, (m, name) => 'Já existe uma habilidade pessoal chamada ' + name + '. Substituí-la pela pasta selecionada?'],
+        [/^Already turned on\s+(.+?)\?$/i, (m, perm) => 'Já ativou ' + (lookupDict(perm.trim()) || perm.trim()) + '?'],
+        [/^Always isn['’]t offered for\s+(.+?):\s*it can reach your messages,\s*files or the web\.?$/i, (m, app) => 'A opção "Sempre" não está disponível para ' + app + ': este app pode acessar suas mensagens, arquivos ou a web.'],
+        [/^Chrome blocked cookie access while running\.\s*Open\s+(\S+)\s+in Chrome,\s*turn on remote debugging,\s*then try again\.?$/i, (m, url) => 'O Chrome bloqueou o acesso aos cookies enquanto está em execução. Abra ' + url + ' no Chrome, ative a depuração remota e tente novamente.'],
+        [/^Import cookies from Chrome\s*\((.+)\)$/i, (m, site) => 'Importar cookies do Chrome (' + site + ')'],
+        [/^(Import|Update) cookies for\s+(.+)$/i, (m, act, site) => (/^Import/i.test(act) ? 'Importar cookies de ' : 'Atualizar cookies de ') + site],
+        [/^Imported\s+(\d+)\s+cookies?\s+from\s+(.+?)\s+and reloaded\s+(.+?)\.?$/i, (m, n, src, site) => (Number(n) === 1 ? 'Importado 1 cookie' : ('Importados ' + n + ' cookies')) + ' de ' + src + ' e ' + site + ' recarregado.'],
+        [/^Imported\s+(\d+)\s+cookies?\s+for\s+(.+?)\s+from\s+(.+?)\.(?:\s*No cookies found for\s+(.+?)\s+in Chrome\.?)?$/i, (m, n, target, profile, missing) => {
+            const base = (Number(n) === 1 ? 'Importado 1 cookie' : ('Importados ' + n + ' cookies')) + ' para ' + translateChromeImportTarget(target) + ' de ' + profile + '.';
+            return missing ? (base + ' Nenhum cookie encontrado para ' + missing + ' no Chrome.') : base;
+        }],
+        [/^Imported\s+(\d+)\s+cookies?\s+for\s+(\d+)\s+sites?;\s*couldn['’]t import\s+(.+?)\.?$/i, (m, n, sCount, list) => (Number(n) === 1 ? 'Importado 1 cookie' : ('Importados ' + n + ' cookies')) + ' para ' + sCount + (Number(sCount) === 1 ? ' site' : ' sites') + '; não foi possível importar ' + list + '.'],
+        [/^Couldn['’]t import cookies for\s+(.+?)\.\s*Try again\.?$/i, (m, target) => 'Não foi possível importar cookies para ' + translateChromeImportTarget(target) + '. Tente novamente.'],
+        [/^Could not import cookies for\s+(.+?)\.?$/i, (m, site) => 'Não foi possível importar cookies para ' + site + '.'],
+        [/^No cookies found for\s+(.+?)\s+in Chrome\.?$/i, (m, site) => 'Nenhum cookie encontrado para ' + site + ' no Chrome.'],
+        [/^Could not check Chrome profiles\.?$/i, () => 'Não foi possível verificar os perfis do Chrome.'],
+        [/^No local Chrome profile available\.\s*Managed and work profiles are excluded\.?$/i, () => 'Nenhum perfil local do Chrome disponível. Perfis gerenciados e de trabalho são excluídos.'],
+        [/^Opened from\s+(.+?)\s+[—–-]\s+edits here update the single shared list\.?$/i, (m, src) => 'Aberto a partir de ' + src + ' — as edições aqui atualizam a única lista compartilhada.'],
+        [/^You['’]re in control\s+[—–-]\s+the agent has stopped\.\s*Finish in\s+(.+?),\s*then message the agent if you want it to continue\.?$/i, (m, app) => {
+            const isApp = /^the app$/i.test(app.trim());
+            return 'Você está no controle — o agente parou. Conclua ' + (isApp ? 'no app' : ('em ' + app.trim())) + ', depois envie uma mensagem ao agente se quiser que ele continue.';
+        }],
+        [/^Open\s+(.+?)\s+to approve or take over\.?$/i, (m, app) => 'Abra ' + (/^the app$/i.test(app.trim()) ? 'o app' : app.trim()) + ' para aprovar ou assumir o controle.'],
+        [/^Allow stays disabled until\s+(.+?)\s+verifies this app\.\s*You can wait,\s*retry,\s*or deny\.?$/i, (m, host) => 'A opção "Permitir" fica desativada até que ' + (/^the host$/i.test(host.trim()) ? 'o host' : host.trim()) + ' verifique este app. Você pode aguardar, tentar novamente ou negar.'],
+        [/^Couldn['’]t verify this app with\s+(.+?)\.\s*Allow stays disabled\s+[—–-]\s+(retry or deny|deny this request)\.?$/i, (m, host, act) => 'Não foi possível verificar este app com ' + (/^the host$/i.test(host.trim()) ? 'o host' : host.trim()) + '. A opção "Permitir" fica desativada — ' + (/^retry/i.test(act) ? 'tente novamente ou negue.' : 'negue esta solicitação.')],
+        [/^Already saved in\s+(.+)$/i, (m, place) => 'Já salvo em ' + place],
+        [/^Choice already saved$/i, () => 'Escolha já salva'],
+        [/^Saving your choice$/i, () => 'Salvando sua escolha'],
+        [/^Available in a moment$/i, () => 'Disponível em instantes'],
+        [/^Approve isn['’]t available:\s*type this yourself\.?$/i, () => 'Não é possível aprovar: digite você mesmo.'],
+        [/^Approve isn['’]t available for this action\.?$/i, () => 'Não é possível aprovar esta ação.'],
+        [/^Approve isn['’]t available:\s*there is no screenshot of the target\.?$/i, () => 'Não é possível aprovar: não há captura de tela do alvo.'],
+        [/^Verified by\s+(.+)$/i, (m, who) => (who.trim().length > 60 || /[.!?]$/.test(who.trim())) ? m : ('Verificado por ' + who.trim())],
+        [/^Last used\s+(.+)$/i, (m, when) => 'Usado pela última vez em ' + when],
+        [/^(\d+)\s+banked resets?\s+available$/i, (m, n) => n + (Number(n) === 1 ? ' redefinição acumulada disponível' : ' redefinições acumuladas disponíveis')],
+        [/^(\d+)\s+banked resets?$/i, (m, n) => n + (Number(n) === 1 ? ' redefinição acumulada' : ' redefinições acumuladas')],
+        [/^Use banked reset\s*\((\d+)\s+left\)$/i, (m, n) => 'Usar redefinição acumulada (' + n + (Number(n) === 1 ? ' restante)' : ' restantes)')],
+        [/^You have a banked reset\s+[—–-]\s+use it now to restore 100%\.?$/i, () => 'Você tem uma redefinição acumulada — use agora para restaurar 100%.'],
+        [/^You have\s+(.+?)\s+[—–-]\s+use it now to restore 100%\.?$/i, (m, lbl) => 'Você tem ' + lbl + ' — use agora para restaurar 100%.'],
+        [/^(·\s*)?Expires\s+(.+?)\s*\((\d+)d\s+left\)$/i, (m, dot, dateStr, d) => (dot ? '· ' : '') + 'Expira em ' + formatEnglishDate(dateStr) + ' (' + d + (Number(d) === 1 ? ' dia restante)' : ' dias restantes)')],
+        [/^(.+?)\s*·\s*Expires\s+(.+?)\s*\((\d+)d\s+left\)$/i, (m, cov, dateStr, d) => {
+            const covPt = translateGeminiCoverageShort(cov) || lookupDict(cov) || cov;
+            return covPt + ' · Expira em ' + formatEnglishDate(dateStr) + ' (' + d + (Number(d) === 1 ? ' dia restante)' : ' dias restantes)');
+        }],
         [/^(Running|Ran|Searching|Searched|Analyzing|Analyzed|Reading|Editing|Edited|Writing|Wrote|Creating|Created|Deleting|Deleted|Viewing|Listing|Listed|Checking|Checked|Calling|Called|Invoking|Invoked|Executing|Executed|Fetching|Fetched|Updating|Updated|Waiting for)\s+(.+)$/, (m, verb, rest) => {
             const restTrim = rest.trim();
             if (!restTrim || restTrim.length > 100 || /[.!?。！？]$/.test(restTrim)) return m;
@@ -3069,6 +3230,160 @@
             }
             if (/^[—–-]\s*older history available$/i.test(valNorm)) return (originalVal.startsWith(' ') ? ' ' : '') + '— histórico mais antigo disponível';
         }
+        // JSX segmentado e termos restritos por contexto v2.38.0
+        if (p.closest?.('[data-testid="replace-skill-modal"]')) {
+            if (valNorm === 'A personal skill named') return 'Já existe uma habilidade pessoal chamada' + (originalVal.endsWith(' ') ? ' ' : '');
+            if (valNorm === 'already exists. Replace it with the selected folder?') return '. Substituí-la pela pasta selecionada?';
+        }
+        if (valNorm === 'Already turned on' && /Already turned on|Já ativou/i.test(pText) && /\?$/.test(pText.trim())) {
+            return 'Já ativou' + (originalVal.endsWith(' ') ? ' ' : '');
+        }
+        if (/Always isn['’]t offered for|A opção "Sempre" não está disponível para/i.test(pText)) {
+            if (/^Always isn['’]t offered for$/i.test(valNorm)) return 'A opção "Sempre" não está disponível para' + (originalVal.endsWith(' ') ? ' ' : '');
+            if (valNorm === ': it can reach your messages, files or the web.') return ': este app pode acessar suas mensagens, arquivos ou a web.';
+        }
+        if (p.closest?.('[data-testid="url-security-chrome-import-remote-debugging"]') || /Chrome blocked cookie access while running|O Chrome bloqueou o acesso aos cookies/i.test(pText)) {
+            if (valNorm === 'Chrome blocked cookie access while running. Open') return 'O Chrome bloqueou o acesso aos cookies enquanto está em execução. Abra' + (originalVal.endsWith(' ') ? ' ' : '');
+            if (valNorm === 'in Chrome, turn on remote debugging, then try again.') return (originalVal.startsWith(' ') ? ' ' : '') + 'no Chrome, ative a depuração remota e tente novamente.';
+        }
+        if (valNorm === 'Import cookies from Chrome (' && (p.closest?.('[data-testid="url-security-chrome-import-button"]') || /\)$/.test(pText.trim()))) {
+            return 'Importar cookies do Chrome (';
+        }
+        if (/edits here update the single shared list|as edições aqui atualizam a única lista compartilhada/i.test(pText)) {
+            if (valNorm === 'Opened from') return 'Aberto a partir de' + (originalVal.endsWith(' ') ? ' ' : '');
+            if (/^[—–-]\s*edits here update the single shared list\.?$/i.test(valNorm)) return (originalVal.startsWith(' ') ? ' ' : '') + '— as edições aqui atualizam a única lista compartilhada.';
+        }
+        if (/This permanently deletes all of your|Isso exclui permanentemente tudo o que está em/i.test(pText)) {
+            if (valNorm === 'This permanently deletes all of your') return 'Isso exclui permanentemente tudo o que está em' + (originalVal.endsWith(' ') ? ' ' : '');
+            if (/^conversations,\s*projects,\s*scheduled tasks,\s*connected plugins and settings,\s*and stops any running$/i.test(valNorm)) {
+                return (originalVal.startsWith(' ') ? ' ' : '') + '(conversas, projetos, tarefas agendadas, plugins conectados e configurações) e interrompe quaisquer' + (originalVal.endsWith(' ') ? ' ' : '');
+            }
+            if (/^\.\s*It can['’]t be undone\.\s*Data in the desktop app and your Google account are not affected,\s*and you can keep using$/i.test(valNorm)) {
+                return ' em execução. Esta ação não pode ser desfeita. Os dados no aplicativo para computador e na sua conta Google não são afetados, e você poderá continuar usando' + (originalVal.endsWith(' ') ? ' ' : '');
+            }
+            if (valNorm === 'afterwards.') return (originalVal.startsWith(' ') ? ' ' : '') + 'depois.';
+            if (/^Remote Agents$/i.test(valNorm)) return valNorm === 'remote agents' ? 'agentes remotos' : 'Agentes remotos';
+            if (/^.+?\s+Agents$/i.test(valNorm)) return translateAgentsLabel(valNorm, valNorm === valNorm.toLowerCase());
+        }
+        const bankedP = p.closest?.('p');
+        const bankedPText = bankedP ? getParentText(bankedP) : pText;
+        if (p.closest?.('[data-testid="banked-reset-confirm-description"]') || /This will restore your|Isso restaurará/i.test(bankedPText)) {
+            const pOrig = bankedPText;
+            if (valNorm === 'This will restore your') {
+                const isPlural = /\blimits\b|limites\b/i.test(pOrig);
+                return 'Isso restaurará ' + (isPlural ? 'seus' : 'seu') + (originalVal.endsWith(' ') ? ' ' : '');
+            }
+            const covLong = translateGeminiCoverageLong(valNorm);
+            if (covLong) return covLong;
+            if (valNorm === 'back to 100% using your') return (originalVal.startsWith(' ') ? ' ' : '') + 'para 100% usando sua' + (originalVal.endsWith(' ') ? ' ' : '');
+            if (valNorm === 'soonest-expiring banked reset') return 'redefinição acumulada que expira primeiro';
+            if (valNorm === 'banked reset') return 'redefinição acumulada';
+            const expMatch = valNorm.match(/^,\s*expires\s+(.+)$/i);
+            if (expMatch) return ', expira em ' + formatEnglishDate(expMatch[1]);
+            if (valNorm === '). You will have') {
+                const hasNone = /no banked resets|nenhuma redefinição acumulada/i.test(pOrig);
+                return (hasNone ? '). Você não terá' : '). Você terá') + (originalVal.endsWith(' ') ? ' ' : '');
+            }
+            if (valNorm === 'no banked resets') return 'nenhuma redefinição acumulada';
+            if (valNorm === 'remaining afterwards.') {
+                const isSing = /\b1\s+banked reset\b|no banked resets|\b1\s+redefinição acumulada\b|nenhuma redefinição acumulada/i.test(pOrig);
+                return (originalVal.startsWith(' ') ? ' ' : '') + (isSing ? 'restante depois.' : 'restantes depois.');
+            }
+        }
+        if (valNorm === 'Uploading' && p.tagName === 'SPAN' && p.querySelector?.('strong') && /\.\.\.$/.test(pText.trim())) {
+            return 'Enviando';
+        }
+        if (p.closest?.('[data-testid="banked-reset-offer-hint"]')) {
+            if (valNorm === 'You have') return 'Você tem' + (originalVal.endsWith(' ') ? ' ' : '');
+            if (valNorm === 'You have a banked reset') return 'Você tem uma redefinição acumulada';
+            if (/^[—–-]\s*use it now to restore 100%\.?$/i.test(valNorm)) return (originalVal.startsWith(' ') ? ' ' : '') + '— use agora para restaurar 100%.';
+        }
+        if (/You['’]re in control\s+[—–-]\s+the agent has stopped\.\s*Finish in|Você está no controle\s+[—–-]\s+o agente parou\.\s*Conclua/i.test(pText)) {
+            if (/^You['’]re in control\s+[—–-]\s+the agent has stopped\.\s*Finish in$/i.test(valNorm)) {
+                const isTheApp = /(?:Finish in|Conclua no)\s+the app\s*,/i.test(pText);
+                return (isTheApp ? 'Você está no controle — o agente parou. Conclua no' : 'Você está no controle — o agente parou. Conclua em') + (originalVal.endsWith(' ') ? ' ' : '');
+            }
+            if (valNorm === 'the app') return 'app';
+            if (valNorm === ', then message the agent if you want it to continue.') return ', depois envie uma mensagem ao agente se quiser que ele continue.';
+        }
+        if (/to approve or take over\.|para aprovar ou assumir o controle\./i.test(pText)) {
+            if (valNorm === 'Open') {
+                const isTheApp = /(?:Open|Abra o)\s+the app\s+(?:to approve|para aprovar)/i.test(pText);
+                return (isTheApp ? 'Abra o' : 'Abra') + (originalVal.endsWith(' ') ? ' ' : '');
+            }
+            if (valNorm === 'the app') return 'app';
+            if (valNorm === 'to approve or take over.') return (originalVal.startsWith(' ') ? ' ' : '') + 'para aprovar ou assumir o controle.';
+        }
+        if (p.closest?.('[data-testid="api-keys-section"]') || /your Google AI Studio key|sua chave do Google AI Studio/i.test(pText)) {
+            if (valNorm === 'Add') return 'Adicione' + (originalVal.endsWith(' ') ? ' ' : '');
+            if (valNorm === 'your Google AI Studio key') return 'sua chave do Google AI Studio';
+            if (valNorm === 'to use Gemini models at API pricing for chats on this computer.') return (originalVal.startsWith(' ') ? ' ' : '') + 'para usar modelos Gemini com cobrança de API em conversas neste computador.';
+        }
+        if (p.getAttribute?.('data-testid') === 'banked-resets-count') {
+            if (valNorm === 'available') {
+                const m = pText.trim().match(/^(\d+)\s+/);
+                const isOne = m && Number(m[1]) === 1;
+                return (originalVal.startsWith(' ') ? ' ' : '') + (isOne ? 'disponível' : 'disponíveis');
+            }
+            const cntAvail = valNorm.match(/^(\d+)\s+available$/i);
+            if (cntAvail) return cntAvail[1] + (Number(cntAvail[1]) === 1 ? ' disponível' : ' disponíveis');
+        }
+        if (p.closest?.('[data-testid^="banked-reset-row-"]')) {
+            const leftMatch = valNorm.match(/^(\d+)\s+left$/i);
+            if (leftMatch) return leftMatch[1] + (Number(leftMatch[1]) === 1 ? ' restante' : ' restantes');
+            const covShort = translateGeminiCoverageShort(valNorm);
+            if (covShort) return covShort;
+        }
+        if (p.closest?.('[data-testid^="computer-app-policy-"]')) {
+            if (valNorm === 'Always') return 'Sempre';
+            if (valNorm === 'Ask') return 'Perguntar';
+            if (valNorm === 'Never') return 'Nunca';
+        }
+        if (p.tagName === 'SPAN' && p.classList?.contains('shrink-0') && p.classList?.contains('text-secondary-foreground') && /^(?:Action|Element|Site|To|App|Window):$/i.test(pText.trim())) {
+            const d3Labels = { 'Action': 'Ação', 'Element': 'Elemento', 'Site': 'Site', 'To': 'Para', 'App': 'App', 'Window': 'Janela' };
+            if (Object.prototype.hasOwnProperty.call(d3Labels, valNorm)) return d3Labels[valNorm];
+        }
+        if (p.tagName === 'SPAN' && p.previousElementSibling && p.previousElementSibling.classList?.contains('shrink-0')) {
+            const prevLbl = norm(p.previousElementSibling.textContent || '');
+            if (prevLbl === 'Action:' || prevLbl === 'Ação:') {
+                const actMatch = valNorm.match(/^(Delete|Send|Purchase|Share|Sign in|Sensitive action)\s*·\s*(.+)$/);
+                if (actMatch) {
+                    const catMap = { 'Delete': 'Excluir', 'Send': 'Enviar', 'Purchase': 'Comprar', 'Share': 'Compartilhar', 'Sign in': 'Entrar', 'Sensitive action': 'Ação sensível' };
+                    return (catMap[actMatch[1]] || actMatch[1]) + ' · ' + actMatch[2];
+                }
+            }
+            if ((prevLbl === 'To:' || prevLbl === 'Para:') && valNorm === 'not available') {
+                return 'não disponível';
+            }
+        }
+        if (valNorm === 'Verified' && p.classList?.contains('font-medium') && p.parentElement && (p.parentElement.querySelector?.('[data-testid="computer-confirmation-crop"]') || /^(?:Action|Ação):/i.test(norm(p.nextElementSibling?.textContent || '')))) {
+            return 'Verificado';
+        }
+        if (valNorm === 'Trust' && p.closest?.('[data-testid="folder-trust-btn"], [data-testid="workspace-trust-confirm-btn"], [data-testid="workspace-trust-banner-trust-btn"]')) {
+            return 'Confiar';
+        }
+        if (valNorm === 'Untrust' && p.closest?.('[data-testid="folder-untrust-btn"]')) {
+            return 'Remover confiança';
+        }
+        if (valNorm === 'Import' && p.closest?.('li[data-site]') && (p.tagName === 'BUTTON' || p.closest?.('button'))) {
+            return 'Importar';
+        }
+        if (valNorm === 'Queued' && p.closest?.('[data-testid="session-delivery-chip"]')) {
+            return 'Na fila';
+        }
+        if (valNorm === 'Hidden' && p.tagName === 'SPAN' && p.previousElementSibling && /^(?:Email|E-mail)$/i.test(norm(p.previousElementSibling.textContent || ''))) {
+            return 'Oculto';
+        }
+        if (valNorm === 'Location' && p.tagName === 'SPAN' && p.classList?.contains('text-secondary-foreground') && (
+            (p.id && p.parentElement?.querySelector?.('[aria-labelledby="' + p.id + '"]')) ||
+            Boolean(p.nextElementSibling?.matches?.('button, [role="combobox"], [role="listbox"], select'))
+        )) {
+            return 'Local';
+        }
+        if (p.closest?.('[data-testid="upload-local-skill-button"]')) {
+            if (valNorm === 'Upload') return 'Enviar';
+            if (valNorm === 'Uploading...') return 'Enviando...';
+        }
         return null;
     }
 
@@ -3342,6 +3657,16 @@
                         if (/^Apply\s+(.+)$/i.test(t)) newAttr = 'Aplicar ' + t.replace(/^Apply\s+/i, '');
                         else if (/^Adding\s+(.+)$/i.test(t)) newAttr = 'Adicionando ' + t.replace(/^Adding\s+/i, '');
                         else if (/^Enabling\s+(.+)$/i.test(t)) newAttr = 'Ativando ' + t.replace(/^Enabling\s+/i, '');
+                    } else if (testId === 'folder-trust-btn' && /^Trust\s+(.+)$/i.test(t)) {
+                        newAttr = 'Confiar em ' + t.replace(/^Trust\s+/i, '');
+                    } else if (testId === 'folder-untrust-btn' && /^Untrust\s+(.+)$/i.test(t)) {
+                        newAttr = 'Remover confiança de ' + t.replace(/^Untrust\s+/i, '');
+                    }
+                }
+                if (!newAttr && (attr === 'placeholder' || attr === 'aria-label') && node.getAttribute('data-testid') === 'project-selector-clone-from-remote-search') {
+                    const srMatch = t.match(/^Search\s+(.+?)(\.\.\.|…)?$/i);
+                    if (srMatch) {
+                        newAttr = (/^remote$/i.test(srMatch[1].trim()) ? 'Pesquisar no Remoto' : ('Pesquisar em ' + srMatch[1].trim())) + (srMatch[2] || '');
                     }
                 }
                 if (!newAttr) {
@@ -3638,6 +3963,42 @@
         return typeof tr === 'string' && v === norm(tr);
     }
     function isUserNameSlot(node) {
+        const p = node && node.parentElement;
+        if (p) {
+            if (p.tagName === 'STRONG') {
+                if (p.closest?.('[data-testid="replace-skill-modal"]')) return true;
+                if (p.parentElement && /^(?:Uploading|Enviando)\s+/.test(getParentText(p.parentElement).trim()) && /\.\.\.$/.test(getParentText(p.parentElement).trim())) {
+                    return true;
+                }
+            }
+            const pText = getParentText(p);
+            const v = norm(node.nodeValue || '');
+            if (v) {
+                if (/Always isn['’]t offered for|A opção "Sempre" não está disponível para/i.test(pText) &&
+                    !/^Always isn['’]t offered for$|^A opção "Sempre" não está disponível para$|^: it can reach your messages, files or the web\.$|^: este app pode acessar suas mensagens, arquivos ou a web\.$/i.test(v)) {
+                    return true;
+                }
+                if (p.closest?.('[data-testid="url-security-chrome-import-button"]') &&
+                    v !== 'Import cookies from Chrome (' && v !== 'Importar cookies do Chrome (' && v !== ')') {
+                    return true;
+                }
+                if (/You['’]re in control\s+[—–-]\s+the agent has stopped\.\s*Finish in|Você está no controle\s+[—–-]\s+o agente parou\.\s*Conclua/i.test(pText) &&
+                    v !== 'the app' && v !== 'app' &&
+                    !/^You['’]re in control\s+[—–-]\s+the agent has stopped\.\s*Finish in$/i.test(v) &&
+                    !/^Você está no controle\s+[—–-]\s+o agente parou\.\s*Conclua (?:em|no)$/i.test(v) &&
+                    v !== ', then message the agent if you want it to continue.' &&
+                    v !== ', depois envie uma mensagem ao agente se quiser que ele continue.') {
+                    return true;
+                }
+                if (/to approve or take over\.|para aprovar ou assumir o controle\./i.test(pText) &&
+                    v !== 'Open' && v !== 'Abra' && v !== 'Abra o' && v !== 'the app' && v !== 'app' &&
+                    v !== 'to approve or take over.' && v !== 'para aprovar ou assumir o controle.' &&
+                    !/^Allow\s+.+\?$/i.test(v) && !/^Permitir\s+.+\?$/i.test(v) &&
+                    v !== 'A sensitive action is waiting.' && v !== 'Uma ação sensível está aguardando.') {
+                    return true;
+                }
+            }
+        }
         const prev = gapNeighbor(node, 'previousSibling').node;
         if (!prev || prev === GAP_UNKNOWN || prev.nodeType !== Node.TEXT_NODE) return false;
         const next = gapNeighbor(node, 'nextSibling').node;
@@ -3678,10 +4039,10 @@
                 // Leitura limitada de texto curto: evita concatenar textContent da árvore inteira em body ou conversas muito longas
                 const rawBounded = readBoundedText(node, 500, 32);
                 const elText = rawBounded ? rawBounded.trim() : '';
-                if (elText && /^Show\s+\d+\s+more(?:\.\.\.|…)?$/i.test(elText)) {
+                if (elText && /^Show\s+\d[\d,.]*\s+more(?:\.\.\.|…)?$/i.test(elText)) {
                     const textChildren = Array.from(node.childNodes).filter(c => c.nodeType === Node.TEXT_NODE);
                     if (textChildren.length === 1 && node.childNodes.length === 1) {
-                        const m = elText.match(/^Show\s+(\d+)\s+more(\.\.\.|…)?$/i);
+                        const m = elText.match(/^Show\s+(\d[\d,.]*)\s+more(\.\.\.|…)?$/i);
                         if (m) {
                             textChildren[0].nodeValue = 'Mostrar mais ' + m[1] + (m[2] || '');
                             translatedValues.set(textChildren[0], textChildren[0].nodeValue);
@@ -3700,7 +4061,7 @@
                             } else if (c.nodeType === Node.ELEMENT_NODE && c.childNodes && c.childNodes.length === 1 && c.firstChild.nodeType === Node.TEXT_NODE) {
                                 const tc = c.firstChild;
                                 const tv = tc.nodeValue;
-                                const showNumMatch = tv.trim().match(/^Show\s+(\d+)$/i);
+                                const showNumMatch = tv.trim().match(/^Show\s+(\d[\d,.]*)$/i);
                                 if (showNumMatch) {
                                     const lead = tv.match(/^\s*/)[0];
                                     const trail = tv.match(/\s*$/)[0];
@@ -3888,7 +4249,7 @@
                 const parentText = node.parentElement ? getParentText(node.parentElement).trim() : '';
                 if (isFilePathOrUri(originalVal.trim()) || isFilePathOrUri(parentText)) return;
                 if (parentText && (
-                    /^(?:Show\s+\d+\s+more|Mostrar\s+mais\s+\d+(?:\s+more)?)(?:\.\.\.|…)?$/i.test(parentText) ||
+                    /^(?:Show\s+\d[\d,.]*\s+more|Mostrar\s+mais\s+\d[\d,.]*(?:\s+more)?)(?:\.\.\.|…)?$/i.test(parentText) ||
                     (node.parentElement.getAttribute && node.parentElement.getAttribute('value')?.startsWith('fastpick-show-more:'))
                 )) {
                     if (originalVal === 'Show ' || norm(originalVal) === 'Show') {
@@ -3995,6 +4356,16 @@
                     } else if (p.getAttribute?.('data-testid') === 'chat-mention-section-header') {
                         if (valNorm === 'People') scopedFilesChangedHit = 'Pessoas';
                         else if (valNorm === 'Agents') scopedFilesChangedHit = 'Agentes';
+                    } else if (valNorm === 'Add' && (p.closest?.('[data-testid="api-keys-section"]') || /your Google AI Studio key|sua chave do Google AI Studio/i.test(pText)) && /API pricing|cobrança de API|your Google AI Studio key|sua chave do Google AI Studio/i.test(pText)) {
+                        scopedFilesChangedHit = 'Adicione' + (originalVal.endsWith(' ') ? ' ' : '');
+                    } else if (valNorm === 'Open' && /to approve or take over\.|para aprovar ou assumir o controle\./i.test(pText)) {
+                        const isTheApp = /(?:Open|Abra o)\s+the app\s+(?:to approve|para aprovar)/i.test(pText);
+                        scopedFilesChangedHit = (isTheApp ? 'Abra o' : 'Abra') + (originalVal.endsWith(' ') ? ' ' : '');
+                    } else if (valNorm === 'not available' && p.tagName === 'SPAN' && p.previousElementSibling?.classList?.contains('shrink-0') && /^(?:To|Para):$/i.test(norm(p.previousElementSibling.textContent || ''))) {
+                        scopedFilesChangedHit = 'não disponível';
+                    } else if (p.closest?.('[data-testid="banked-reset-confirm-description"]') && /^Gemini\s+.+\s+limits?$/i.test(valNorm)) {
+                        const covLong = translateGeminiCoverageLong(valNorm);
+                        if (covLong) scopedFilesChangedHit = covLong;
                     }
                 }
                 const commonTrans = scopedSwarmHit !== null
