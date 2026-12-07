@@ -864,6 +864,14 @@
     "description": "Investigate files, URLs, domains and IP addresses with VirusTotal threat intelligence, analysis and submission recovery."
   },
   {
+    "id": "antigravity-plugins-partners/whenever",
+    "marketplace": "antigravity-plugins-partners",
+    "name": "whenever",
+    "displayName": "Whenever",
+    "version": "0.1.0-agy.22e6df8a",
+    "description": "Build and manage Whenever workflow automations from Antigravity: write and save workflows, turn them on, and read the results of past runs."
+  },
+  {
     "id": "antigravity-plugins-partners/whywontai",
     "marketplace": "antigravity-plugins-partners",
     "name": "whywontai",

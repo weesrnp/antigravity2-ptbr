@@ -19,10 +19,10 @@ Tradução da interface do Antigravity 2.0 (editor de código com agentes de IA,
 
 Compatível com o Antigravity 2.38.0+ (testado no Windows).
 
-## Novidades da versão 2.38.0
+## Novidades da versão 2.38.0 (revisão r2)
 
-- Interface atualizada para o Antigravity 2.38.0, chegando a 5.770 entradas traduzidas nos seis dicionários e cobertura completa das 118 descrições de plugins e servidores MCP do catálogo local, incluindo o PolicyMate.
-- Novas telas e ajustes de configurações traduzidos: automações executadas na mesma conversa, privacidade de conta, indicador de contexto e cota, efeitos sazonais, chaves de API do Google AI Studio e redefinições acumuladas (Banked Resets).
+- Catálogo local atualizado para 119 plugins e servidores MCP traduzidos (5.771 entradas nos seis dicionários), adicionando a cobertura do Whenever ao catálogo já existente.
+- Interface atualizada para o Antigravity 2.38.0, com tradução de automações executadas na mesma conversa, privacidade de conta, indicador de contexto e cota, efeitos sazonais, chaves de API do Google AI Studio e redefinições acumuladas (Banked Resets).
 - Tradução dos fluxos de cookies por site e importação do Chrome, permissões de apps no uso do computador, confiança de pastas, modo restrito e confirmações de ações sensíveis.
 - Cobertura para os cartões de avaliação e ditado do Live Voice, filtros de projetos e espaços de trabalho, envio e substituição de habilidades locais e paginação no painel de revisão.
 - Tradução do menu de bandeja do controle de apps no processo principal e novas regras dinâmicas para mensagens com texto variável, mantendo o isolamento de código, terminal e conversas.
