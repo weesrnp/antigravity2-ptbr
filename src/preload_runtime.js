@@ -1410,7 +1410,7 @@
             const translatedPlace = lookupDict(raw) || knownPlaces[raw.toLowerCase()] || raw;
             return "Microfone bloqueado. Permita em " + translatedPlace + ".";
         }],
-        [/^Microphone access for\s+(.+?)\s+was denied\.\s*Quit and reopen the app to be asked again\.?$/i, (m, host) => ("O acesso ao microfone para " + host + " foi negado. Saia e abra o app novamente para que a permissão seja solicitada outra vez.")],
+        [/^Microphone access for\s+(.+?)\s+was denied\.\s*Quit and reopen the app to be asked again\.?$/i, (m, host) => ("O acesso ao microfone para " + (/^this SSH host$/i.test(host.trim()) ? "este host SSH" : host) + " foi negado. Feche e reabra o app para que a permissão seja solicitada novamente.")],
         [/^Microphone access for\s+(.+?)\s+wasn['’]t allowed\.?$/i, (m, host) => ("O acesso ao microfone para " + host + " não foi permitido.")],
         [/^Agent needs permission to act on\s+(.+)$/i, (m, target) => ("O agente precisa de permissão para agir em " + target)],
         [/^The browser blocked the download of\s+(.+?):\s*the agent browser does not download this file type(.*)$/i, (m, file, rest) => ("O navegador bloqueou o download de " + file + ": o navegador do agente não baixa este tipo de arquivo" + rest)],
@@ -1629,7 +1629,11 @@
         [/^Failed to create project:\s*(.+)$/i, (m, err) => "Falha ao criar o projeto: " + err],
         [/^Failed to create\s+(.+?)\s+project\.?$/i, (m, surf) => (/^remote$/i.test(surf.trim()) ? "Falha ao criar o projeto remoto" : ("Falha ao criar o projeto " + surf.trim())) + (/\.$/.test(m.trim()) ? "." : "")],
         [/^Failed to create\s+(.+?)\.?$/i, (m, target) => "Falha ao criar " + target],
-        [/^Failed to delete\s+([^:]+):\s*(.+)$/i, (m, target, err) => "Falha ao excluir " + target + ": " + err],
+        [/^Failed to delete\s+([^:]+):\s*(.+)$/i, (m, target, err) => {
+            const low = norm(target).toLowerCase();
+            const tPt = Object.prototype.hasOwnProperty.call(ENTITY_NOUN_MAP, low) ? ENTITY_NOUN_MAP[low][0] : target;
+            return "Falha ao excluir " + tPt + ": " + err;
+        }],
         [/^Failed to delete\s+([^:"]+?)\.?$/i, (m, target) => {
             const tZh = translateNoun(target);
             return "Falha ao excluir " + tZh;
@@ -1736,7 +1740,11 @@
         [/^Sign in to\s+(.+?)\s+\(([^)]+)\)$/i, (m, target, surf) => "Entrar em " + target + " (" + translateSurfaceLabel(surf) + ")"],
         [/^Sign in to\s+(.+)$/i, (m, target) => "Entrar em " + target],
         [/^Stop\s+(\d+)\s+selected$/i, (m, n) => "Parar " + n + (Number(n) === 1 ? " selecionado" : " selecionados")],
-        [/^Switch environment\s*\((.+)\)$/i, (m, env) => "Alternar ambiente (" + env + ")"],
+        [/^Switch environment\s*\((.+)\)$/i, (m, env) => {
+            const eTrim = env.trim();
+            const ePt = /^remote$/i.test(eTrim) ? 'Remoto' : (/^this computer$/i.test(eTrim) ? 'Este computador' : eTrim);
+            return "Alternar ambiente (" + ePt + ")";
+        }],
         [/^The browser blocked the download of\s+(.+)$/i, (m, file) => "O navegador bloqueou o download de " + file],
         [/^(Enable|Toggle) Word Wrap(.*)$/i, (m, act, suffix) => (/^Enable/i.test(act) ? "Ativar quebra de linha" : "Alternar quebra de linha") + (suffix || "")],
         [/^Using default\s+(.+?)\s+name$/i, (m, kind) => "Usando nome padrão de " + translateNoun(kind)],
@@ -2380,6 +2388,45 @@
             const covPt = translateGeminiCoverageShort(cov) || lookupDict(cov) || cov;
             return covPt + ' · Expira em ' + formatEnglishDate(dateStr) + ' (' + d + (Number(d) === 1 ? ' dia restante)' : ' dias restantes)');
         }],
+        // Modelos de interação dinâmica v2.39.0 (ramificação, barra lateral, contexto, fluxo de trabalho, acessibilidade e tópicos)
+        [/^All changes since the branch point$/i, () => 'Todas as alterações desde o ponto de ramificação'],
+        [/^All changes since\s+(.+)$/i, (m, ref) => 'Todas as alterações desde ' + ref],
+        [/^Always open\s+(.+?)\s+links without asking$/i, (m, scheme) => 'Sempre abrir links ' + scheme + ' sem perguntar'],
+        [/^Open\s+(.+?)\s+link\?$/i, (m, scheme) => 'Abrir link ' + scheme + '?'],
+        [/^Branch,\s*current:\s*(.+)$/i, (m, rest) => 'Branch atual: ' + rest],
+        [/^Checkpoint #(\d+)(?:\s*\(Steps\s+(\d+\s*[–-]\s*\d+)\))?(?:\s*\(Intent Only\))?$/i, (m, num, steps) => {
+            const hasIntent = /\(Intent Only\)/i.test(m);
+            return 'Ponto de verificação #' + num + (steps ? ' (Etapas ' + steps + ')' : '') + (hasIntent ? ' (Somente intenção)' : '');
+        }],
+        [/^Connect an account for\s+(.+?)\s+so the agent can run automations while you['’]re offline\.?$/i, (m, list) => 'Conecte uma conta de ' + list + ' para que o agente possa executar automações enquanto você estiver offline.'],
+        [/^Context window about\s+(\d+%)\s+full,\s*compacted since the last response$/i, (m, pct) => 'Janela de contexto com cerca de ' + pct + ' usada, compactada desde a última resposta'],
+        [/^Context window\s+(\d+%)\s+full$/i, (m, pct) => 'Janela de contexto com ' + pct + ' usada'],
+        [/^Could not send to selected thread:\s*(.+)$/i, (m, err) => 'Não foi possível enviar para o tópico selecionado: ' + err],
+        [/^Could not send to\s+(.+?):\s*(.+)$/i, (m, target, err) => 'Não foi possível enviar para ' + target + ': ' + err],
+        [/^Could not send to\s+(.+)$/i, (m, target) => 'Não foi possível enviar para ' + target],
+        [/^Could not create thread:\s*(.+)$/i, (m, err) => 'Não foi possível criar o tópico: ' + err],
+        [/^Enabling\s+(.+?)(\.\.\.|…)?$/i, (m, name, ell) => (name.length > 60 || /[.!?]$/.test(name.trim())) ? m : ('Ativando ' + name.trim() + (ell || '...'))],
+        [/^Environment:\s*(.+)$/i, (m, env) => {
+            const eTrim = env.trim();
+            const ePt = /^remote$/i.test(eTrim) ? 'Remoto' : (/^this computer$/i.test(eTrim) ? 'Este computador' : eTrim);
+            return 'Ambiente: ' + ePt;
+        }],
+        [/^Hide\s+(.+?)\s+from sidebar$/i, (m, name) => 'Ocultar ' + name + ' da barra lateral'],
+        [/^Show\s+(.+?)\s+in sidebar$/i, (m, name) => 'Mostrar ' + name + ' na barra lateral'],
+        [/^(Live chat|Voice mode),\s*(.+)$/i, (m, kind, dur) => (/^Live chat/i.test(kind) ? 'Chat ao vivo, ' : 'Modo de voz, ') + formatCompactDuration(dur)],
+        [/^Participants:\s*(.+)$/i, (m, list) => 'Participantes: ' + list],
+        [/^React with\s+(.+)$/i, (m, r) => (Object.prototype.hasOwnProperty.call(REACTION_LABEL_MAP, norm(r).toLowerCase()) || /\p{Extended_Pictographic}/u.test(r)) ? ('Reagir com ' + translateReactionLabel(r)) : m],
+        [/^(Resolved|Snoozed)\s+"(.+?)"$/i, (m, act, title) => (/^Resolved/i.test(act) ? 'Resolvido: "' : 'Adiado: "') + title + '"'],
+        [/^Retrying transcription\s*\(attempt\s+(\d+)\)(\.\.\.|…)?$/i, (m, n, ell) => 'Tentando transcrever novamente (tentativa ' + n + ')' + (ell || '')],
+        [/^Running for\s+(.+)$/i, (m, dur) => (dur.trim().length > 40 || /[.!?]$/.test(dur.trim())) ? m : ('Em execução há ' + formatCompactDuration(dur))],
+        [/^Unable to search @(.+)$/i, (m, trig) => 'Não foi possível pesquisar @' + trig],
+        [/^Workflow app access\s*\((.+)\)$/i, (m, name) => 'Acesso do fluxo de trabalho a apps (' + name + ')'],
+        [/^Workflow confirmation\s*\((.+)\)$/i, (m, name) => 'Confirmação do fluxo de trabalho (' + name + ')'],
+        [/^Recording shortcut for\s+(.+?)\.\s*Press keys to bind,\s*Enter to save,\s*Escape to cancel\.?$/i, (m, cmd) => ('Gravando atalho para "' + cmd + '". Pressione as teclas para vincular, Enter para salvar, Escape para cancelar.')],
+        [/^Recording shortcut for\s+(.+)$/i, (m, cmd) => 'Gravando atalho para ' + (lookupDict(cmd) || cmd)],
+        [/^Retry loading\s+(.+?)\s+configuration$/i, (m, name) => 'Tentar carregar a configuração de ' + name + ' novamente'],
+        [/^Retry loading sign-in for\s+(.+)$/i, (m, name) => 'Tentar carregar o login de ' + name + ' novamente'],
+        [/^Retry loading\s+(.+)$/i, (m, target) => 'Tentar carregar ' + target + ' novamente'],
         [/^(Running|Ran|Searching|Searched|Analyzing|Analyzed|Reading|Editing|Edited|Writing|Wrote|Creating|Created|Deleting|Deleted|Viewing|Listing|Listed|Checking|Checked|Calling|Called|Invoking|Invoked|Executing|Executed|Fetching|Fetched|Updating|Updated|Waiting for)\s+(.+)$/, (m, verb, rest) => {
             const restTrim = rest.trim();
             if (!restTrim || restTrim.length > 100 || /[.!?。！？]$/.test(restTrim)) return m;
@@ -3384,6 +3431,41 @@
             if (valNorm === 'Upload') return 'Enviar';
             if (valNorm === 'Uploading...') return 'Enviando...';
         }
+        // JSX segmentado e termos curtos restritos por contexto v2.39.0
+        const extContainer = (p.tagName === 'SPAN' && !p.querySelector?.('code') && p.parentElement) ? p.parentElement : p;
+        const extText = extContainer === p ? pText : getParentText(extContainer);
+        if (/Always open\s+.+?\s+links without asking|Sempre abrir links\s+.+?\s+sem perguntar/i.test(extText)) {
+            if (valNorm === 'Always open') return 'Sempre abrir links' + (originalVal.endsWith(' ') ? ' ' : '');
+            if (valNorm === 'links without asking') return (originalVal.startsWith(' ') ? ' ' : '') + 'sem perguntar';
+        }
+        if (/Keep track of your current AI Credits in the|Acompanhe seus Créditos de IA atuais na/i.test(pText)) {
+            if (valNorm === 'Keep track of your current AI Credits in the') {
+                return (originalVal.startsWith(' ') ? ' ' : '') + 'Acompanhe seus Créditos de IA atuais na' + (originalVal.endsWith(' ') ? ' ' : '');
+            }
+        }
+        if (p.closest?.('[data-testid="session-status-group"]')) {
+            if (valNorm === 'Collapse') return 'Recolher';
+            if (valNorm === 'Expand') return 'Expandir';
+        }
+        if (valNorm === 'Granted' && p.classList?.contains('sr-only') && p.closest?.('[data-state="granted"]')) {
+            return 'Concedida';
+        }
+        if (valNorm === 'Unverified' && p.closest?.('[data-testid="computer-app-policy"]')) {
+            return 'Não verificado';
+        }
+        if (valNorm === 'Member' && p.classList?.contains('rounded-full') && p.parentElement?.parentElement?.querySelector?.('[data-testid^="new-team-agent-"]')) {
+            return 'Membro';
+        }
+        if (valNorm === 'Mentioned' && p.previousElementSibling && norm(p.previousElementSibling.textContent || '') === '@') {
+            return 'Mencionado';
+        }
+        if ((valNorm === 'Shared' || valNorm === 'Private') && p.closest?.('[data-testid^="topic-feed"]') || (
+            (valNorm === 'Shared' || valNorm === 'Private') &&
+            p.parentElement?.parentElement &&
+            /Everyone in this project sees this|Only you see this|Todos neste projeto veem|Somente você vê/i.test(getParentText(p.parentElement.parentElement))
+        )) {
+            return valNorm === 'Shared' ? 'Compartilhado' : 'Privado';
+        }
         return null;
     }
 
@@ -3661,6 +3743,8 @@
                         newAttr = 'Confiar em ' + t.replace(/^Trust\s+/i, '');
                     } else if (testId === 'folder-untrust-btn' && /^Untrust\s+(.+)$/i.test(t)) {
                         newAttr = 'Remover confiança de ' + t.replace(/^Untrust\s+/i, '');
+                    } else if (t === 'Question' && node.closest?.('[data-testid^="topic-feed"]')) {
+                        newAttr = 'Pergunta';
                     }
                 }
                 if (!newAttr && (attr === 'placeholder' || attr === 'aria-label') && node.getAttribute('data-testid') === 'project-selector-clone-from-remote-search') {
@@ -4366,6 +4450,12 @@
                     } else if (p.closest?.('[data-testid="banked-reset-confirm-description"]') && /^Gemini\s+.+\s+limits?$/i.test(valNorm)) {
                         const covLong = translateGeminiCoverageLong(valNorm);
                         if (covLong) scopedFilesChangedHit = covLong;
+                    } else if (valNorm === 'Always open') {
+                        const extContainer = (p.tagName === 'SPAN' && !p.querySelector?.('code') && p.parentElement) ? p.parentElement : p;
+                        const extText = extContainer === p ? pText : getParentText(extContainer);
+                        if (/Always open\s+.+?\s+links without asking|Sempre abrir links\s+.+?\s+sem perguntar/i.test(extText)) {
+                            scopedFilesChangedHit = 'Sempre abrir links' + (originalVal.endsWith(' ') ? ' ' : '');
+                        }
                     }
                 }
                 const commonTrans = scopedSwarmHit !== null

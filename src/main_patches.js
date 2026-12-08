@@ -1488,7 +1488,8 @@ const MAIN_PROCESS_TEXT_TABLES = {
         ["label: 'Agent',", "label: 'Agente',"],
         ["label: 'Review in Hub',", "label: 'Revisar no Hub',"],
         ["label: r.status === 'needs_confirmation' ? 'Deny && Stop' : 'Stop',", "label: r.status === 'needs_confirmation' ? 'Negar e parar' : 'Parar',"],
-        ["label: 'Stop all agents',", "label: 'Parar todos os agentes',"]
+        ["label: 'Stop all agents',", "label: 'Parar todos os agentes',"],
+        ["label: 'Stop all desktop agents',", "label: 'Parar todos os agentes',"]
     ]
 };
 

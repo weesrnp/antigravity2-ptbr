@@ -1514,6 +1514,7 @@ test('patchMainProcessModule translates v2.38.0 desktopTrayController.js labels 
         "        review: { label: 'Review in Hub', },",
         "        stop: { label: r.status === 'needs_confirmation' ? 'Deny && Stop' : 'Stop', },",
         "        stopAll: { label: 'Stop all agents', },",
+        "        stopAllDesktop: { label: 'Stop all desktop agents', },",
         '        STATUS_TEXT',
         '    };',
         '}',
@@ -1527,6 +1528,7 @@ test('patchMainProcessModule translates v2.38.0 desktopTrayController.js labels 
     assert.equal(out.review.label, 'Revisar no Hub');
     assert.equal(out.stop.label, 'Negar e parar');
     assert.equal(out.stopAll.label, 'Parar todos os agentes');
+    assert.equal(out.stopAllDesktop.label, 'Parar todos os agentes');
     assert.deepEqual(out.STATUS_TEXT, {
         needs_confirmation: 'Precisa de confirmação',
         needs_permission: 'Precisa de permissão',

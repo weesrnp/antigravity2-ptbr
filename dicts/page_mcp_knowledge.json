@@ -432,5 +432,13 @@
   "Replace Skill": "Substituir habilidade",
   "Sign in to an app once and your agent can use it on any device. Newly connected apps are available in new conversations. Open an app to see the account it uses or to disconnect it.": "Entre em um app uma vez e seu agente poderá usá-lo em qualquer dispositivo. Apps recém-conectados ficam disponíveis em novas conversas. Abra um app para ver a conta usada por ele ou desconectá-lo.",
   "Your CrowdStrike Falcon MCP server URL": "URL do seu servidor MCP do CrowdStrike Falcon",
-  "Your sign-in page was opened in a new browser tab. If your browser blocked the popup, open it directly below.": "Sua página de login foi aberta em uma nova aba do navegador. Se o navegador bloqueou o pop-up, abra-a diretamente abaixo."
+  "Your sign-in page was opened in a new browser tab. If your browser blocked the popup, open it directly below.": "Sua página de login foi aberta em uma nova aba do navegador. Se o navegador bloqueou o pop-up, abra-a diretamente abaixo.",
+  "Work with your Ideals virtual data rooms: find and read documents, manage rooms, folders, users and permissions, and handle Q&A for due diligence.": "Trabalhe com suas salas de dados virtuais do Ideals: encontre e leia documentos, gerencie salas, pastas, usuários e permissões, e responda a perguntas e respostas de due diligence.",
+  "Draft client-ready legal documents through natural conversation. Every document is generated deterministically from your firm's approved precedents in Smarter Drafter.": "Redija documentos jurídicos prontos para o cliente por meio de conversa natural. Cada documento é gerado de forma determinística a partir dos precedentes aprovados do seu escritório no Smarter Drafter.",
+  "Add a remote MCP server by URL to use its tools in your agents.": "Adicione um servidor MCP remoto por URL para usar suas ferramentas nos seus agentes.",
+  "Available in new conversations": "Disponível em novas conversas",
+  "Plugins are packaged collections of skills and MCPs to help the Agent work with Google developer products. You can always change your choices in Settings.": "Plugins são coleções empacotadas de habilidades e MCPs para ajudar o Agente a trabalhar com produtos para desenvolvedores do Google. Você sempre pode alterar suas escolhas em Configurações.",
+  "Review skill before installing": "Revisar habilidade antes de instalar",
+  "Server URL": "URL do servidor",
+  "Your MCP servers": "Seus servidores MCP"
 }

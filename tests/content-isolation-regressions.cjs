@@ -2065,3 +2065,107 @@ test('v2.38.0 composite JSX fragments, Banked Resets, API Keys, Computer Use con
     assert.equal(doc.getElementById('iso-ai').textContent, 'Trust folders in MyProject?|Always allow Slack (still asks before deleting or sending)|Show 200 more (1,200 remaining)');
     assert.equal(doc.getElementById('iso-code').textContent, 'Clone from Remote\nLocation: Global\n2 banked resets available');
 });
+
+test('v2.39.0 dynamic templates, segmented JSX and contextual short terms translate in pt-BR while keeping isolation intact', async t => {
+    const html = [
+        '<div id="ui-dyn">',
+        '  <div id="d1">All changes since the branch point</div>',
+        '  <div id="d2">All changes since feat/v2</div>',
+        '  <div id="d3">Open custom link?</div>',
+        '  <div id="d4">Always open custom links without asking</div>',
+        '  <div id="d5">Branch, current: main</div>',
+        '  <div id="d6">Checkpoint #3 (Steps 1–5) (Intent Only)</div>',
+        '  <div id="d7">Connect an account for GitHub so the agent can run automations while you\'re offline.</div>',
+        '  <div id="d8">Context window about 75% full, compacted since the last response</div>',
+        '  <div id="d9">Context window 40% full</div>',
+        '  <div id="d10">Could not send to selected thread: network error</div>',
+        '  <div id="d11">Could not create thread: timeout</div>',
+        '  <div id="d12">Enabling PolicyMate...</div>',
+        '  <button id="d13" aria-label="Environment: Remote">Env</button>',
+        '  <button id="d14" aria-label="Hide Agent 1 from sidebar">Hide</button>',
+        '  <button id="d15" aria-label="Show Agent 1 in sidebar">Show</button>',
+        '  <span id="d16" aria-label="Live chat, 1m 20s">1:20</span>',
+        '  <span id="d17" aria-label="Voice mode, 45s">0:45</span>',
+        '  <div id="d18">Microphone access for this SSH host was denied. Quit and reopen the app to be asked again.</div>',
+        '  <span id="d19" aria-label="Participants: Alice, Bob">2</span>',
+        '  <button id="d20">React with thumbs up</button>',
+        '  <div id="d21">Resolved "Bug 123"</div>',
+        '  <div id="d22">Snoozed "Daily Sync"</div>',
+        '  <div id="d23">Retrying transcription (attempt 2)…</div>',
+        '  <div id="d24">Running for 5m 10s</div>',
+        '  <button id="d25" aria-label="Recording shortcut for Toggle Sidebar">Rec</button>',
+        '  <button id="d26" aria-label="Retry loading diagram.png">Retry</button>',
+        '  <div id="d27">Unable to search @files</div>',
+        '  <div id="d28">Workflow app access (Deploy)</div>',
+        '  <div id="d29">Workflow confirmation (Release)</div>',
+        '  <div id="d30">Failed to delete workspace: locked</div>',
+        '  <button id="d31" aria-label="Switch environment (Remote)">Switch</button>',
+        '</div>',
+        '<div id="ui-ctx">',
+        '  <p id="seg-ext"><span>Always open </span><code>custom:</code><span> links without asking</span></p>',
+        '  <p id="seg-ai">AI Credits are used when you\'ve exceeded your model quota.<span> Keep track of your current AI Credits in the </span><button type="button">Models Tab</button>.</p>',
+        '  <div data-testid="session-status-group"><button id="ctx-col">Collapse</button><button id="ctx-exp">Expand</button></div>',
+        '  <div data-state="granted"><span id="ctx-gr" class="sr-only">Granted</span></div>',
+        '  <div data-testid="computer-app-policy"><span id="ctx-unv" class="text-warning">Unverified</span></div>',
+        '  <div class="row"><div><span id="ctx-mem" class="rounded-full">Member</span></div><div><button data-testid="new-team-agent-show-1">Show</button></div></div>',
+        '  <span id="ctx-men-wrap"><span aria-hidden="true">@</span><span id="ctx-men">Mentioned</span></span>',
+        '  <div data-testid="topic-feed-panel"><button id="ctx-sh">Shared</button><button id="ctx-pr">Private</button><span id="ctx-q" aria-label="Question">?</span></div>',
+        '</div>',
+        '<div data-testid="user-message" id="iso-user">Collapse|Granted|Member|Mentioned|Private|Shared|Unverified|Running for 5m 10s|Always open custom links without asking</div>',
+        '<div data-testid="planner-response-text" id="iso-ai-v239">Branch, current: main|Checkpoint #3 (Steps 1–5) (Intent Only)</div>',
+        '<span id="iso-plain-v239"><span>Collapse</span>|<span>Granted</span>|<span>Member</span>|<span>Mentioned</span>|<span>Private</span>|<span>Shared</span>|<span>Unverified</span></span>',
+        '<pre><code id="iso-code-v239">Context window 40% full\nEnvironment: Remote</code></pre>'
+    ].join('');
+
+    const w = await fixture(t, html);
+    const doc = w.document;
+
+    assert.equal(doc.getElementById('d1').textContent, 'Todas as alterações desde o ponto de criação da branch');
+    assert.equal(doc.getElementById('d2').textContent, 'Todas as alterações desde feat/v2');
+    assert.equal(doc.getElementById('d3').textContent, 'Abrir link custom?');
+    assert.equal(doc.getElementById('d4').textContent, 'Sempre abrir links custom sem perguntar');
+    assert.equal(doc.getElementById('d5').textContent, 'Branch atual: main');
+    assert.equal(doc.getElementById('d6').textContent, 'Ponto de verificação #3 (Etapas 1–5) (Somente intenção)');
+    assert.equal(doc.getElementById('d7').textContent, 'Conecte uma conta de GitHub para que o agente possa executar automações enquanto você estiver offline.');
+    assert.equal(doc.getElementById('d8').textContent, 'Janela de contexto com cerca de 75% usada, compactada desde a última resposta');
+    assert.equal(doc.getElementById('d9').textContent, 'Janela de contexto com 40% usada');
+    assert.equal(doc.getElementById('d10').textContent, 'Não foi possível enviar para o tópico selecionado: network error');
+    assert.equal(doc.getElementById('d11').textContent, 'Não foi possível criar o tópico: timeout');
+    assert.equal(doc.getElementById('d12').textContent, 'Ativando PolicyMate...');
+    assert.equal(doc.getElementById('d13').getAttribute('aria-label'), 'Ambiente: Remoto');
+    assert.equal(doc.getElementById('d14').getAttribute('aria-label'), 'Ocultar Agent 1 da barra lateral');
+    assert.equal(doc.getElementById('d15').getAttribute('aria-label'), 'Mostrar Agent 1 na barra lateral');
+    assert.equal(doc.getElementById('d16').getAttribute('aria-label'), 'Chat ao vivo, 1 min 20 s');
+    assert.equal(doc.getElementById('d17').getAttribute('aria-label'), 'Modo de voz, 45 s');
+    assert.equal(doc.getElementById('d18').textContent, 'O acesso ao microfone para este host SSH foi negado. Feche e reabra o app para que a permissão seja solicitada novamente.');
+    assert.equal(doc.getElementById('d19').getAttribute('aria-label'), 'Participantes: Alice, Bob');
+    assert.equal(doc.getElementById('d20').textContent, 'Reagir com curtir');
+    assert.equal(doc.getElementById('d21').textContent, 'Resolvido: "Bug 123"');
+    assert.equal(doc.getElementById('d22').textContent, 'Adiado: "Daily Sync"');
+    assert.equal(doc.getElementById('d23').textContent, 'Tentando transcrever novamente (tentativa 2)…');
+    assert.equal(doc.getElementById('d24').textContent, 'Em execução há 5 min 10 s');
+    assert.equal(doc.getElementById('d25').getAttribute('aria-label'), 'Gravando atalho para Alternar barra lateral');
+    assert.equal(doc.getElementById('d26').getAttribute('aria-label'), 'Tentar carregar diagram.png novamente');
+    assert.equal(doc.getElementById('d27').textContent, 'Não foi possível pesquisar @files');
+    assert.equal(doc.getElementById('d28').textContent, 'Acesso do fluxo de trabalho a apps (Deploy)');
+    assert.equal(doc.getElementById('d29').textContent, 'Confirmação do fluxo de trabalho (Release)');
+    assert.equal(doc.getElementById('d30').textContent, 'Falha ao excluir espaço de trabalho: locked');
+    assert.equal(doc.getElementById('d31').getAttribute('aria-label'), 'Alternar ambiente (Remoto)');
+
+    assert.equal(doc.getElementById('seg-ext').textContent, 'Sempre abrir links custom: sem perguntar');
+    assert.equal(doc.getElementById('seg-ai').textContent, 'Os créditos de IA são usados quando você excede a cota do modelo. Acompanhe seus Créditos de IA atuais na Aba Modelos.');
+    assert.equal(doc.getElementById('ctx-col').textContent, 'Recolher');
+    assert.equal(doc.getElementById('ctx-exp').textContent, 'Expandir');
+    assert.equal(doc.getElementById('ctx-gr').textContent, 'Concedida');
+    assert.equal(doc.getElementById('ctx-unv').textContent, 'Não verificado');
+    assert.equal(doc.getElementById('ctx-mem').textContent, 'Membro');
+    assert.equal(doc.getElementById('ctx-men').textContent, 'Mencionado');
+    assert.equal(doc.getElementById('ctx-sh').textContent, 'Compartilhado');
+    assert.equal(doc.getElementById('ctx-pr').textContent, 'Privado');
+    assert.equal(doc.getElementById('ctx-q').getAttribute('aria-label'), 'Pergunta');
+
+    assert.equal(doc.getElementById('iso-user').textContent, 'Collapse|Granted|Member|Mentioned|Private|Shared|Unverified|Running for 5m 10s|Always open custom links without asking');
+    assert.equal(doc.getElementById('iso-ai-v239').textContent, 'Branch, current: main|Checkpoint #3 (Steps 1–5) (Intent Only)');
+    assert.equal(doc.getElementById('iso-plain-v239').textContent, 'Collapse|Granted|Member|Mentioned|Private|Shared|Unverified');
+    assert.equal(doc.getElementById('iso-code-v239').textContent, 'Context window 40% full\nEnvironment: Remote');
+});
