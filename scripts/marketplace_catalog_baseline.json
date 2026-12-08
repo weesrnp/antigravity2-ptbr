@@ -188,7 +188,7 @@
     "marketplace": "antigravity-plugins-official",
     "name": "modern-web-guidance-plugin",
     "displayName": "Modern Web Guidance",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "description": "Keep your coding agent up to date with the latest web best practices."
   },
   {
@@ -470,6 +470,14 @@
     "displayName": "Harvey",
     "version": "1.1.1",
     "description": "Connect Harvey's legal AI to Antigravity for general legal Q&A, Vault project document analysis, and specialized knowledge source research."
+  },
+  {
+    "id": "antigravity-plugins-partners/ideals",
+    "marketplace": "antigravity-plugins-partners",
+    "name": "ideals",
+    "displayName": "Ideals",
+    "version": "1.0.1-agy.c97c751b",
+    "description": "Work with your Ideals virtual data rooms: find and read documents, manage rooms, folders, users and permissions, and handle Q&A for due diligence."
   },
   {
     "id": "antigravity-plugins-partners/incident-io",
@@ -758,6 +766,14 @@
     "displayName": "Sentry",
     "version": "1.4.6",
     "description": "Set up Sentry monitoring, investigate production errors, and configure alerts and releases with expert skills and live context from your Sentry projects."
+  },
+  {
+    "id": "antigravity-plugins-partners/smarter-drafter",
+    "marketplace": "antigravity-plugins-partners",
+    "name": "smarter-drafter",
+    "displayName": "Smarter Drafter",
+    "version": "1.0.3",
+    "description": "Draft client-ready legal documents through natural conversation. Every document is generated deterministically from your firm's approved precedents in Smarter Drafter."
   },
   {
     "id": "antigravity-plugins-partners/soc",
