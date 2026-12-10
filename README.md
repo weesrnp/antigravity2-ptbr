@@ -19,10 +19,10 @@ Tradução da interface do Antigravity 2.0 (editor de código com agentes de IA,
 
 Compatível com o Antigravity 2.39.0+ (testado no Windows).
 
-## Novidades da versão 2.39.0
+## Novidades da versão 2.39.0 (revisão r2)
 
-- Interface atualizada para o Antigravity 2.39.0, chegando a 5.926 entradas traduzidas nos seis dicionários e cobertura completa das 121 descrições de plugins e servidores MCP do catálogo local, incluindo Ideals e Smarter Drafter.
-- Tradução completa dos novos fluxos de ramificação de conversas locais, barra lateral reformulada (Fixados, Personalizar barra lateral e Ordem manual), Pesquisa nas Configurações e predefinição consolidada Solicitar revisão.
+- Catálogo local atualizado para 124 plugins e servidores MCP traduzidos (5.929 entradas nos seis dicionários), adicionando a cobertura de DirectCase Legal Search, Res Ipsa e Vasara.
+- Interface atualizada para o Antigravity 2.39.0, com tradução completa dos novos fluxos de ramificação de conversas locais, barra lateral reformulada (Fixados, Personalizar barra lateral e Ordem manual), Pesquisa nas Configurações e predefinição consolidada Solicitar revisão.
 - Cobertura para chaves pessoais da API Gemini, planos disponíveis e avisos de limite de uso de 5 horas ou créditos pré-pagos, além das telas de Uso do computador e Controle de dispositivos.
 - Regras dinâmicas e contextuais atualizadas para cabeçalhos de branch e pontos de verificação, indicador de janela de contexto, links externos com confirmação, roteamento entre tópicos e estados da barra lateral, preservando o isolamento de código, terminal e conversas.
 - Atualizado o gancho do menu de bandeja do controle de apps em `dist/computer/desktopTrayController.js` (`Stop all desktop agents`) para manter a tradução no processo principal.
