@@ -5,7 +5,7 @@
     }
     const map = new Map(Object.entries(DICT_PLACEHOLDER));
     const lowerMap = new Map();
-    const LOWER_WORDS_EXCLUDE = new Set(['on', 'in', 'to', 'at', 'by', 'for', 'with', 'as', 'system', 'review', 'active', 'browser', 'global', 'including', 'and', 'or', 'file', 'files', 'help', 'app', 'plan', 'search', 'coordinator', 'verify', 'applied', 'chosen', 'failed', 'move', 'never', 'resolve', 'self', 'context usage', 'navigation', 'suggestions', 'recommended', 'days', 'arguments', 'output', 'result', 'response', 'input', 'parameters', 'folder', 'drive', 'steps', 'step', 'automation']);
+    const LOWER_WORDS_EXCLUDE = new Set(['on', 'in', 'to', 'at', 'by', 'for', 'with', 'as', 'system', 'review', 'active', 'browser', 'global', 'including', 'and', 'or', 'file', 'files', 'help', 'app', 'plan', 'search', 'coordinator', 'verify', 'applied', 'chosen', 'failed', 'move', 'never', 'resolve', 'self', 'context usage', 'navigation', 'suggestions', 'recommended', 'days', 'arguments', 'output', 'result', 'response', 'input', 'parameters', 'folder', 'drive', 'steps', 'step', 'automation', 'rewind']);
     for (const [k, v] of map.entries()) {
         const lowerK = k.toLowerCase();
         if (LOWER_WORDS_EXCLUDE.has(lowerK) && k !== lowerK) {
@@ -1977,6 +1977,16 @@
             const mZh = /^this model$/i.test(model.trim()) ? 'este modelo' : model.trim();
             return ('Sua cota para ' + mZh + ' foi atingida. Mude para outro modelo disponível para continuar.');
         }],
+        [/^Your quota for (.+?) resets (at|on) (.+?)\.?$/i, (m, model, prep, when) => {
+            const mZh = /^this model$/i.test(model.trim()) ? 'este modelo' : model.trim();
+            const prepPt = /^at$/i.test(prep) ? 'às ' : 'em ';
+            const cleanWhen = /^at$/i.test(prep) ? when.replace(/\.$/, '').trim() : formatEnglishDate(when.replace(/\.$/, '').trim());
+            return ('Sua cota para ' + mZh + ' será redefinida ' + prepPt + cleanWhen + '.');
+        }],
+        [/^Your quota for (.+?) has been reached\.?$/i, (m, model) => {
+            const mZh = /^this model$/i.test(model.trim()) ? 'este modelo' : model.trim();
+            return ('Sua cota para ' + mZh + ' foi atingida.');
+        }],
         [/^Your plan's baseline quota will refresh on (.+?)\.?$/i, (m, when) => ('A cota básica do seu plano será renovada em ' + formatEnglishDate(when.replace(/\.$/, '')) + '.')],
         [/^Your plan:\s*(.+)$/i, (m, plan) => ('Seu plano: ') + plan],
         [/^Telemetry is turned off for your account\. This means (.+?) does not collect any of your prompts, content, or model responses, but will still collect general usage patterns \(e\.g\., feature adoption, active user counts\)\.?$/i, (m, app) => ('A telemetria está desativada na sua conta. Isso significa que ' + app + ' não coleta nenhum dos seus prompts, conteúdo ou respostas do modelo, mas ainda coleta padrões gerais de uso (por exemplo, adoção de recursos e número de usuários ativos).')],
@@ -2493,6 +2503,12 @@
             const cap = !ellipsis && /^[A-Z]/.test(m.trim()) ? 'T' : 't';
             return (ellipsis ? '... ' : '') + cap + 'runcado para exibição' + dot;
         }],
+
+        // Modelos de interação dinâmica v2.40.0 (convites de projeto, seletor de modo, retrocesso e áudio)
+        [/^Accept invitation to\s+(.+)$/i, (m, name) => 'Aceitar convite para ' + name],
+        [/^Decline invitation to\s+(.+)$/i, (m, name) => 'Recusar convite para ' + name],
+        [/^Back to modes,\s*choose model for\s+(.+)$/i, (m, mode) => 'Voltar aos modos, escolher modelo para ' + mode],
+        [/^Rewind to before\s+(.+)$/i, (m, target) => 'Retroceder para antes de ' + target],
 
         // Lista de permissões segura para modelos genéricos de botões de ação (corresponde apenas a substantivos controlados da UI para evitar tradução incorreta de palavras isoladas ou identificadores)
         [/^(Add|Cancel|Close|Configure|Connect|Delete|Disconnect|Enable|Install|New|Open|Reconnect|Remove|Restart|Stop|Toggle|View)\s+(?:the\s+)?([a-zA-Z][a-zA-Z ]{1,30})(\??)$/i, (m, verb, noun, qMark) => {
@@ -3453,8 +3469,18 @@
         if (valNorm === 'Unverified' && p.closest?.('[data-testid="computer-app-policy"]')) {
             return 'Não verificado';
         }
-        if (valNorm === 'Member' && p.classList?.contains('rounded-full') && p.parentElement?.parentElement?.querySelector?.('[data-testid^="new-team-agent-"]')) {
-            return 'Membro';
+        if ((valNorm === 'Member' || valNorm === 'Admin') && p.classList?.contains('rounded-full') && (
+            p.parentElement?.parentElement?.querySelector?.('[data-testid^="new-team-agent-"]') ||
+            p.parentElement?.parentElement?.parentElement?.querySelector?.('[data-testid^="project-invite-"]') ||
+            (p.parentElement?.nextElementSibling && /^(?:Invited by @|Convidado por @)/i.test(norm(getParentText(p.parentElement.nextElementSibling))))
+        )) {
+            return valNorm === 'Admin' ? 'Administrador' : 'Membro';
+        }
+        if (valNorm === 'Invited by @' && p.tagName === 'SPAN' && /^Invited by @\S+/i.test(pText)) {
+            return 'Convidado por @';
+        }
+        if (valNorm === 'Rewind to before' && p.tagName === 'SPAN' && p.classList?.contains('shrink-0') && p.nextElementSibling?.classList?.contains('truncate')) {
+            return 'Retroceder para antes de';
         }
         if (valNorm === 'Mentioned' && p.previousElementSibling && norm(p.previousElementSibling.textContent || '') === '@') {
             return 'Mencionado';
@@ -3743,6 +3769,11 @@
                         newAttr = 'Confiar em ' + t.replace(/^Trust\s+/i, '');
                     } else if (testId === 'folder-untrust-btn' && /^Untrust\s+(.+)$/i.test(t)) {
                         newAttr = 'Remover confiança de ' + t.replace(/^Untrust\s+/i, '');
+                    } else if (testId === 'side-panel-tab-audio-toggle') {
+                        if (/^Mute\s+tab$/i.test(t)) newAttr = 'Silenciar aba';
+                        else if (/^Unmute\s+tab$/i.test(t)) newAttr = 'Ativar som da aba';
+                        else if (/^Mute\s+(.+)$/i.test(t)) newAttr = 'Silenciar ' + t.replace(/^Mute\s+/i, '');
+                        else if (/^Unmute\s+(.+)$/i.test(t)) newAttr = 'Ativar som de ' + t.replace(/^Unmute\s+/i, '');
                     } else if (t === 'Question' && node.closest?.('[data-testid^="topic-feed"]')) {
                         newAttr = 'Pergunta';
                     }

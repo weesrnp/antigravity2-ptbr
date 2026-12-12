@@ -2169,3 +2169,59 @@ test('v2.39.0 dynamic templates, segmented JSX and contextual short terms transl
     assert.equal(doc.getElementById('iso-plain-v239').textContent, 'Collapse|Granted|Member|Mentioned|Private|Shared|Unverified');
     assert.equal(doc.getElementById('iso-code-v239').textContent, 'Context window 40% full\nEnvironment: Remote');
 });
+
+test('v2.40.0 dynamic templates, split JSX and contextual terms translate in pt-BR while keeping isolation intact', async t => {
+    const html = [
+        '<div id="ui-v240">',
+        '  <button id="inv-acc" aria-label="Accept invitation to Team Alpha">Accept</button>',
+        '  <button id="inv-dec" aria-label="Decline invitation to Team Alpha">Decline</button>',
+        '  <button id="mode-back" data-testid="model-selector-mode-back" aria-label="Back to modes, choose model for Planning">Planning</button>',
+        '  <button id="tab-mute" data-testid="side-panel-tab-audio-toggle" aria-label="Mute Preview" title="Mute tab"></button>',
+        '  <button id="tab-unmute" data-testid="side-panel-tab-audio-toggle" aria-label="Unmute Preview" title="Unmute tab"></button>',
+        '  <div id="q-model">Your quota for Gemini 4 has been reached.</div>',
+        '  <div id="q-reset-at">Your quota for this model resets at 5:00 PM.</div>',
+        '  <div id="rew-full">Rewind to before Refactor auth</div>',
+        '  <div id="rew-split"><span class="shrink-0" id="rew-lbl">Rewind to before</span><span class="truncate text-secondary-foreground" id="rew-msg">Fix tests</span></div>',
+        '  <div class="invite-card">',
+        '    <div class="meta"><div><span id="inv-adm" class="rounded-full">Admin</span></div><span id="inv-by" class="text-muted-foreground">Invited by @alice</span></div>',
+        '    <button data-testid="project-invite-accept-1">Accept</button>',
+        '  </div>',
+        '  <button id="scroll-top" title="Scroll to Top"></button>',
+        '  <button id="rew-btn">Rewind</button>',
+        '</div>',
+        '<div data-testid="user-input-step"><div class="whitespace-pre-wrap" id="iso-user-v240">Admin|Line|rewind|Invited by @alice|Mute tab|Rewind to before Fix tests</div></div>',
+        '<div data-testid="planner-response-text" id="iso-ai-v240">Your quota for Gemini 4 has been reached.|Accept invitation to Team Alpha</div>',
+        '<span id="iso-plain-v240"><span>Admin</span>|<span>Line</span>|<span>rewind</span>|<span>Invited by @</span>|<span>Rewind to before</span></span>',
+        '<pre><code id="iso-code-v240">const type = "Line";\nfunction rewind() {}</code></pre>'
+    ].join('');
+
+    const w = await fixture(t, html, win => {
+        const inv = win.document.getElementById('inv-by');
+        inv.textContent = '';
+        inv.appendChild(win.document.createTextNode('Invited by @'));
+        inv.appendChild(win.document.createTextNode('alice'));
+    });
+    const doc = w.document;
+
+    assert.equal(doc.getElementById('inv-acc').getAttribute('aria-label'), 'Aceitar convite para Team Alpha');
+    assert.equal(doc.getElementById('inv-dec').getAttribute('aria-label'), 'Recusar convite para Team Alpha');
+    assert.equal(doc.getElementById('mode-back').getAttribute('aria-label'), 'Voltar aos modos, escolher modelo para Planning');
+    assert.equal(doc.getElementById('tab-mute').getAttribute('aria-label'), 'Silenciar Preview');
+    assert.equal(doc.getElementById('tab-mute').getAttribute('title'), 'Silenciar aba');
+    assert.equal(doc.getElementById('tab-unmute').getAttribute('aria-label'), 'Ativar som de Preview');
+    assert.equal(doc.getElementById('tab-unmute').getAttribute('title'), 'Ativar som da aba');
+    assert.equal(doc.getElementById('q-model').textContent, 'Sua cota para Gemini 4 foi atingida.');
+    assert.equal(doc.getElementById('q-reset-at').textContent, 'Sua cota para este modelo será redefinida às 5:00 PM.');
+    assert.equal(doc.getElementById('rew-full').textContent, 'Retroceder para antes de Refactor auth');
+    assert.equal(doc.getElementById('rew-lbl').textContent, 'Retroceder para antes de');
+    assert.equal(doc.getElementById('rew-msg').textContent, 'Fix tests');
+    assert.equal(doc.getElementById('inv-adm').textContent, 'Administrador');
+    assert.equal(doc.getElementById('inv-by').textContent, 'Convidado por @alice');
+    assert.equal(doc.getElementById('scroll-top').getAttribute('title'), 'Rolar até o topo');
+    assert.equal(doc.getElementById('rew-btn').textContent, 'Retroceder');
+
+    assert.equal(doc.getElementById('iso-user-v240').textContent, 'Admin|Line|rewind|Invited by @alice|Mute tab|Rewind to before Fix tests');
+    assert.equal(doc.getElementById('iso-ai-v240').textContent, 'Your quota for Gemini 4 has been reached.|Accept invitation to Team Alpha');
+    assert.equal(doc.getElementById('iso-plain-v240').textContent, 'Admin|Line|rewind|Invited by @|Rewind to before');
+    assert.equal(doc.getElementById('iso-code-v240').textContent, 'const type = "Line";\nfunction rewind() {}');
+});

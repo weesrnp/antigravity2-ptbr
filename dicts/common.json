@@ -370,5 +370,14 @@
   "Sensitive action confirmation": "Confirmação de ação sensível",
   "A sensitive action is waiting.": "Uma ação sensível está aguardando.",
   "Text to send": "Texto a enviar",
-  "Text to type": "Texto a digitar"
+  "Text to type": "Texto a digitar",
+  "Link copied": "Link copiado",
+  "Choose model": "Escolher modelo",
+  "Scroll to Top": "Rolar até o topo",
+  "Joining…": "Entrando…",
+  "Declining…": "Recusando…",
+  "Stream error": "Erro de transmissão",
+  "This service is disabled by your organization administrator.": "Este serviço foi desativado pelo administrador da sua organização.",
+  "Unable to verify organization policy": "Não foi possível verificar a política da organização",
+  "Signed in with Google": "Conectado com o Google"
 }

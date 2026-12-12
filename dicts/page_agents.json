@@ -50,5 +50,6 @@
   "Team Agents": "Agentes de equipe",
   "Browser agents": "Agentes de navegador",
   "Agent's description (not verified)": "Descrição do agente (não verificada)",
-  "The agent is waiting for your input.": "O agente está aguardando sua resposta."
+  "The agent is waiting for your input.": "O agente está aguardando sua resposta.",
+  "Shared team agent": "Agente de equipe compartilhado"
 }
