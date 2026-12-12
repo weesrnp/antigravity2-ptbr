@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Antigravity-v2.39.0%2B-blue?style=flat-square" alt="Antigravity v2.39.0+" />
+  <img src="https://img.shields.io/badge/Antigravity-v2.40.0%2B-blue?style=flat-square" alt="Antigravity v2.40.0+" />
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.22.2-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js" />
   <img src="https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="JavaScript" />
   <img src="https://img.shields.io/badge/Electron-ASAR%20Patcher-47848F?style=flat-square&logo=electron&logoColor=white" alt="Electron" />
@@ -17,15 +17,15 @@ Tradução da interface do Antigravity 2.0 (editor de código com agentes de IA,
 
 > **Projeto comunitário e não oficial.** Sem vínculo com o Google.
 
-Compatível com o Antigravity 2.39.0+ (testado no Windows).
+Compatível com o Antigravity 2.40.0+ (testado no Windows).
 
-## Novidades da versão 2.39.0 (revisão r2)
+## Novidades da versão 2.40.0
 
-- Catálogo local atualizado para 124 plugins e servidores MCP traduzidos (5.929 entradas nos seis dicionários), adicionando a cobertura de DirectCase Legal Search, Res Ipsa e Vasara.
-- Interface atualizada para o Antigravity 2.39.0, com tradução completa dos novos fluxos de ramificação de conversas locais, barra lateral reformulada (Fixados, Personalizar barra lateral e Ordem manual), Pesquisa nas Configurações e predefinição consolidada Solicitar revisão.
-- Cobertura para chaves pessoais da API Gemini, planos disponíveis e avisos de limite de uso de 5 horas ou créditos pré-pagos, além das telas de Uso do computador e Controle de dispositivos.
-- Regras dinâmicas e contextuais atualizadas para cabeçalhos de branch e pontos de verificação, indicador de janela de contexto, links externos com confirmação, roteamento entre tópicos e estados da barra lateral, preservando o isolamento de código, terminal e conversas.
-- Atualizado o gancho do menu de bandeja do controle de apps em `dist/computer/desktopTrayController.js` (`Stop all desktop agents`) para manter a tradução no processo principal.
+- Interface atualizada para o Antigravity 2.40.0, chegando a 5.990 entradas traduzidas nos seis dicionários e mantendo a cobertura das 124 descrições de plugins e servidores MCP do catálogo local.
+- Tradução dos novos controles de áudio das abas do navegador integrado (`Silenciar aba` / `Ativar som da aba`), do botão `Rolar até o topo`, dos estados da sessão ao vivo e do recolhimento da lista de plugins na barra lateral (`Recolher plugins` / `Expandir plugins`).
+- Cobertura para convites de projeto e agentes de equipe compartilhados (`Aceitar convite para...`, `Recusar convite para...`, `Convidado por @`, selo `Administrador`), espaço de trabalho ABFS (Beta), perguntas paralelas e opções para retroceder a conversa (`Retroceder` / `Retroceder para antes de`).
+- Tradução dos avisos de políticas corporativas da organização, mensagens detalhadas de microfone e ditado por voz, sincronização de plugins entre computador e sessões remotas e novos avisos de cota atingida por modelo.
+- Regras dinâmicas e contextuais ampliadas para o novo seletor de modelos, botões de convite, áudio por aba e retrocesso da conversa, mantendo o isolamento de código, terminal e mensagens.
 
 Se você já usava uma versão anterior da tradução, baixe a release mais recente (ou rode `git pull`), feche o Antigravity por completo e execute o instalador outra vez. O backup original (`app.asar.bak`) continua preservado.
 

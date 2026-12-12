@@ -2,10 +2,10 @@
 
 Versão pt-BR de [qqxpee/antigravity2-cn](https://github.com/qqxpee/antigravity2-cn) (MIT): um motor em Node.js que injeta a tradução no `resources/app.asar` do Antigravity, com backup e restauração do original.
 
-## Estado atual (2026-12-10)
+## Estado atual (2026-12-12)
 
-- A tradução está atualizada para o Antigravity 2.39.0+ (`v2.39.0-r2`, com base original no commit `08149ea`). A versão em português usa seis dicionários com 5.929 entradas e cobre 124 itens do catálogo local de plugins e servidores MCP.
-- No Windows com Node.js 26.13.0, a suíte teve 107 aprovações, zero falhas e quatro testes específicos dos lançadores macOS pulados (111 testes no total).
+- A tradução está atualizada para o Antigravity 2.40.0+ (com base original no commit `08149ea`). A versão em português usa seis dicionários com 5.990 entradas e cobre 124 itens do catálogo local de plugins e servidores MCP.
+- No Windows com Node.js 26.13.0, a suíte teve 108 aprovações, zero falhas e quatro testes específicos dos lançadores macOS pulados (112 testes no total).
 
 ## Escopo
 
