@@ -4241,5 +4241,8 @@
   "Web (mobile, remote agents, enterprise)": "Web (celular, agentes remotos, corporativo)",
   "Web (mobile, remote agents, enterprise, PWA)": "Web (celular, agentes remotos, corporativo, PWA)",
   "Workspace archived": "Espaço de trabalho arquivado",
-  "Your quota for this model has been reached.": "Sua cota para este modelo foi atingida."
+  "Your quota for this model has been reached.": "Sua cota para este modelo foi atingida.",
+  "Gemini Flash": "Gemini Flash",
+  "Gemini Flash Lite": "Gemini Flash Lite",
+  "Gemini Pro": "Gemini Pro"
 }

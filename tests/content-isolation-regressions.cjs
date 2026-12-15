@@ -2225,3 +2225,37 @@ test('v2.40.0 dynamic templates, split JSX and contextual terms translate in pt-
     assert.equal(doc.getElementById('iso-plain-v240').textContent, 'Admin|Line|rewind|Invited by @|Rewind to before');
     assert.equal(doc.getElementById('iso-code-v240').textContent, 'const type = "Line";\nfunction rewind() {}');
 });
+
+test('v2.41.1 cross-origin subframe template and model tier labels translate while keeping isolation intact', async t => {
+    const html = [
+        '<div id="ui-v241">',
+        '  <div id="subframe-err">UNSUPPORTED_IN_CROSS_ORIGIN_FRAME: Cross-site subframe (accounts.example.com) is redacted and raw input cannot be delivered there. Act on it through page.frameLocator(...), which reveals it.</div>',
+        '  <span id="tier-lite">Gemini Flash Lite</span>',
+        '  <span id="tier-flash">Gemini Flash</span>',
+        '  <span id="tier-pro">Gemini Pro</span>',
+        '</div>',
+        '<div data-testid="user-input-step"><div class="whitespace-pre-wrap" id="iso-user-v241">UNSUPPORTED_IN_CROSS_ORIGIN_FRAME: Cross-site subframe (accounts.example.com) is redacted and raw input cannot be delivered there. Act on it through page.frameLocator(...), which reveals it.</div></div>',
+        '<div data-testid="planner-response-text" id="iso-ai-v241">UNSUPPORTED_IN_CROSS_ORIGIN_FRAME: Cross-site subframe (accounts.example.com) is redacted and raw input cannot be delivered there. Act on it through page.frameLocator(...), which reveals it.</div>',
+        '<pre><code id="iso-code-v241">page.frameLocator("iframe")</code></pre>'
+    ].join('');
+
+    const w = await fixture(t, html);
+    const doc = w.document;
+
+    assert.equal(
+        doc.getElementById('subframe-err').textContent,
+        'UNSUPPORTED_IN_CROSS_ORIGIN_FRAME: O subframe entre sites (accounts.example.com) está ocultado e a entrada direta não pode ser enviada para lá. Interaja com ele por meio de page.frameLocator(...), que o revela.'
+    );
+    assert.equal(doc.getElementById('tier-lite').textContent, 'Gemini Flash Lite');
+    assert.equal(doc.getElementById('tier-flash').textContent, 'Gemini Flash');
+    assert.equal(doc.getElementById('tier-pro').textContent, 'Gemini Pro');
+    assert.equal(
+        doc.getElementById('iso-user-v241').textContent,
+        'UNSUPPORTED_IN_CROSS_ORIGIN_FRAME: Cross-site subframe (accounts.example.com) is redacted and raw input cannot be delivered there. Act on it through page.frameLocator(...), which reveals it.'
+    );
+    assert.equal(
+        doc.getElementById('iso-ai-v241').textContent,
+        'UNSUPPORTED_IN_CROSS_ORIGIN_FRAME: Cross-site subframe (accounts.example.com) is redacted and raw input cannot be delivered there. Act on it through page.frameLocator(...), which reveals it.'
+    );
+    assert.equal(doc.getElementById('iso-code-v241').textContent, 'page.frameLocator("iframe")');
+});

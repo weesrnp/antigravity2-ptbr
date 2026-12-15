@@ -1418,6 +1418,7 @@
         [/^Blocked navigation to\s+"(.+)"$/i, (m, url) => ('Navegação bloqueada para: "') + url + ('"')],
         [/^Blocked popup to\s+"(.+)"$/i, (m, url) => ('Pop-up bloqueado para: "') + url + ('"')],
         [/^Blocked cross-origin subframe\s+"(.+)"$/i, (m, url) => ('Subframe de origem cruzada bloqueado: "') + url + ('"')],
+        [/^UNSUPPORTED_IN_CROSS_ORIGIN_FRAME:\s*Cross-site subframe\s*\((.+?)\)\s*is redacted and raw input cannot be delivered there\.\s*Act on it through page\.frameLocator\(\.\.\.\),\s*which reveals it\.?$/i, (m, frame) => ('UNSUPPORTED_IN_CROSS_ORIGIN_FRAME: O subframe entre sites (' + frame + ') está ocultado e a entrada direta não pode ser enviada para lá. Interaja com ele por meio de page.frameLocator(...), que o revela.')],
         [/^Build with\s+(.+?)\s+Plugins$/i, (m, partner) => ("Criar com plugins de " + partner)],
         [/^Open the\s+(.+?)\s+plugin$/i, (m, name) => ("Abrir o plugin " + name)],
         [/^Managed by the\s+(.+?)\s+plugin$/i, (m, name) => ("Gerenciado pelo plugin " + name)],

@@ -466,6 +466,13 @@ function patchTrayJs(trayContent) {
         return `/* --- TRAY COUNT START:${Buffer.from(match, 'utf8').toString('base64')} --- */ ${replacementCount} /* --- TRAY COUNT END --- */`;
     });
 
+    const formatFnRegex = /function\s+formatRunningAgentsLabel\s*\(\s*count\s*\)\s*\{[\s\S]{0,220}?' running'\s*\)\s*;\s*\}/g;
+    const replacementFormatFn = "function formatRunningAgentsLabel(count) { return count > 0 ? `${count} ${count === 1 ? 'agente em execução' : 'agentes em execução'}` : 'Nenhum agente em execução'; }";
+    trayPatched = trayPatched.replace(formatFnRegex, (match) => {
+        hitCount++;
+        return `/* --- TRAY COUNT START:${Buffer.from(match, 'utf8').toString('base64')} --- */ ${replacementFormatFn} /* --- TRAY COUNT END --- */`;
+    });
+
     const targetInsert = /function\s+insertTrayMenuItem\s*\(\s*position\s*,\s*options\s*\)\s*\{/;
     const replacementInsert = `function insertTrayMenuItem(position, options) {
     /* --- TRAY INSERT TRANSLATION START --- */

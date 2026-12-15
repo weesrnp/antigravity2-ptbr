@@ -244,6 +244,26 @@ test('patchTrayJs count replacement is bounded and cleanTrayJsContent restores o
     assert.equal(patchTrayJs(patched), patched);
 });
 
+test('patchTrayJs localizes formatRunningAgentsLabel from v2.41.1+ idempotently', () => {
+    const originalTray = [
+        'function formatRunningAgentsLabel(count) {',
+        "    return ((count > 0 ? `${count}` : 'No') +",
+        "        ' agent' +",
+        "        (count === 1 ? '' : 's') +",
+        "        ' running');",
+        '}',
+        'function createTray(actions, onClick) {',
+        '    contextMenu = Menu.buildFromTemplate(actions);',
+        '}',
+        'function insertTrayMenuItem(position, options) {}',
+    ].join('\n');
+
+    const patched = patchTrayJs(originalTray);
+    assert.match(patched, /agente em execução/);
+    assert.match(patched, /Nenhum agente em execução/);
+    assert.equal(patchTrayJs(patched), patched);
+});
+
 test('validateAsarCandidate allows newly patched main-process dialog modules and cleanElectronCache clears Partitions caches', t => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'antigravity-main-dialog-test-'));
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
