@@ -13,6 +13,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const http = require('http');
 const https = require('https');
 const child_process = require('child_process');
 
@@ -93,18 +94,23 @@ function getLanguageServerCandidates() {
     return candidates;
 }
 
-async function findHttpsPort(ports) {
+async function findWebEndpoint(ports) {
     for (const port of ports) {
-        const ok = await new Promise(resolve => {
-            const req = https.get(`https://127.0.0.1:${port}/main.js`, { rejectUnauthorized: false, timeout: 1500 }, res => {
-                res.on('error', () => resolve(false));
-                res.resume();
-                resolve(res.statusCode === 200);
+        for (const [protocol, client] of [['https', https], ['http', http]]) {
+            const options = protocol === 'https'
+                ? { rejectUnauthorized: false, timeout: 1500 }
+                : { timeout: 1500 };
+            const ok = await new Promise(resolve => {
+                const req = client.get(`${protocol}://127.0.0.1:${port}/main.js`, options, res => {
+                    res.on('error', () => resolve(false));
+                    res.resume();
+                    resolve(res.statusCode === 200);
+                });
+                req.on('error', () => resolve(false));
+                req.on('timeout', () => { req.destroy(); resolve(false); });
             });
-            req.on('error', () => resolve(false));
-            req.on('timeout', () => { req.destroy(); resolve(false); });
-        });
-        if (ok) return port;
+            if (ok) return { port, protocol };
+        }
     }
     return null;
 }
@@ -113,15 +119,27 @@ async function findActiveLanguageServer() {
     const candidates = getLanguageServerCandidates();
     if (candidates.length === 0) return null;
     for (const info of candidates) {
-        const httpsPort = await findHttpsPort(info.ports);
-        if (httpsPort) return { info, httpsPort };
+        const endpoint = await findWebEndpoint(info.ports);
+        if (endpoint) {
+            return {
+                info,
+                httpsPort: endpoint.port,
+                protocol: endpoint.protocol,
+                baseUrl: `${endpoint.protocol}://127.0.0.1:${endpoint.port}`
+            };
+        }
     }
-    return { info: candidates[0], httpsPort: null };
+    return { info: candidates[0], httpsPort: null, protocol: null, baseUrl: null };
 }
 
 function fetchUrl(url, timeoutMs = 15000) {
     return new Promise((resolve, reject) => {
-        const req = https.get(url, { rejectUnauthorized: false, timeout: timeoutMs }, res => {
+        const isHttps = String(url).startsWith('https:');
+        const client = isHttps ? https : http;
+        const options = isHttps
+            ? { rejectUnauthorized: false, timeout: timeoutMs }
+            : { timeout: timeoutMs };
+        const req = client.get(url, options, res => {
             if (res.statusCode !== 200) {
                 res.resume();
                 return reject(new Error(`HTTP ${res.statusCode} (${url})`));
@@ -144,8 +162,8 @@ async function requireActiveServer() {
         process.exitCode = 1;
         return null;
     }
-    if (!active.httpsPort) {
-        console.error('[!] Não foi possível detectar a porta HTTPS do language_server.');
+    if (!active.httpsPort || !active.baseUrl) {
+        console.error('[!] Não foi possível detectar a porta Web (HTTP/HTTPS) do language_server.');
         process.exitCode = 1;
         return null;
     }
@@ -185,14 +203,14 @@ async function cmdPort() {
         process.exitCode = 1;
         return;
     }
-    const { info, httpsPort } = active;
+    const { info, baseUrl } = active;
     console.log(`[+] language_server.exe detectado (PID: ${info.pid})`);
     console.log(`[+] Portas em escuta: ${info.ports.join(', ')}`);
 
-    if (httpsPort) {
-        console.log(`[+] Porta Web/SPA ativa: https://127.0.0.1:${httpsPort}`);
+    if (baseUrl) {
+        console.log(`[+] Porta Web/SPA ativa: ${baseUrl}`);
     } else {
-        console.log('[-] Não foi possível conectar a nenhuma porta HTTPS Web');
+        console.log('[-] Não foi possível conectar a nenhuma porta Web (HTTP/HTTPS)');
         process.exitCode = 1;
     }
 }
@@ -211,10 +229,10 @@ async function cmdSearch(keyword, contextLen = 300) {
     }
     const active = await requireActiveServer();
     if (!active) return;
-    const { httpsPort } = active;
+    const { baseUrl } = active;
 
-    console.log(`[*] Baixando e pesquisando "${keyword}" em https://127.0.0.1:${httpsPort}/main.js...`);
-    const js = await fetchUrl(`https://127.0.0.1:${httpsPort}/main.js`);
+    console.log(`[*] Baixando e pesquisando "${keyword}" em ${baseUrl}/main.js...`);
+    const js = await fetchUrl(`${baseUrl}/main.js`);
     console.log(`[*] Tamanho de main.js: ${(js.length / 1024 / 1024).toFixed(2)} MB`);
 
     let matchCount = 0;
@@ -242,7 +260,7 @@ async function cmdSlice(startPos, length = 500) {
     const active = await requireActiveServer();
     if (!active) return;
 
-    const js = await fetchUrl(`https://127.0.0.1:${active.httpsPort}/main.js`);
+    const js = await fetchUrl(`${active.baseUrl}/main.js`);
     console.log(js.slice(start, start + len));
 }
 
@@ -540,20 +558,20 @@ function extractUiStringsFromBundle(js) {
 async function cmdScanUi(args = []) {
     const active = await requireActiveServer();
     if (!active) return;
-    const { httpsPort } = active;
+    const { baseUrl } = active;
     const updateBaseline = args.includes('--update-baseline');
 
     let appVersion = 'unknown';
     try {
-        const indexHtml = await fetchUrl(`https://127.0.0.1:${httpsPort}/`);
+        const indexHtml = await fetchUrl(`${baseUrl}/`);
         const verMatch = indexHtml.match(/"appVersion"\s*:\s*"([^"]+)"/);
         if (verMatch) appVersion = verMatch[1];
     } catch (e) {
         console.warn(`[!] Falha ao obter a versão do cliente: ${e.message}`);
     }
 
-    console.log(`[*] Extraindo todas as strings de interface e dicas de https://127.0.0.1:${httpsPort}/main.js (v${appVersion})...`);
-    const js = await fetchUrl(`https://127.0.0.1:${httpsPort}/main.js`);
+    console.log(`[*] Extraindo todas as strings de interface e dicas de ${baseUrl}/main.js (v${appVersion})...`);
+    const js = await fetchUrl(`${baseUrl}/main.js`);
     const extracted = extractUiStringsFromBundle(js);
 
     const allStrings = [...extracted.keys()].sort();
