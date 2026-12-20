@@ -757,5 +757,7 @@
   "Workforce Identity Federation URL": "URL do Workforce Identity Federation",
   "Workspace setting": "Configuração de espaço de trabalho",
   "Your organization is out of prepaid credits. Add credits or ask your admin to continue.": "Sua organização está sem créditos pré-pagos. Adicione créditos ou peça ao administrador para continuar.",
-  "Your plans": "Seus planos"
+  "Your plans": "Seus planos",
+  "Preferences": "Preferências",
+  "Telemetry is disabled for enterprise and Google Cloud plans.": "A telemetria está desativada para planos corporativos e do Google Cloud."
 }

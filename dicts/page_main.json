@@ -4244,5 +4244,6 @@
   "Your quota for this model has been reached.": "Sua cota para este modelo foi atingida.",
   "Gemini Flash": "Gemini Flash",
   "Gemini Flash Lite": "Gemini Flash Lite",
-  "Gemini Pro": "Gemini Pro"
+  "Gemini Pro": "Gemini Pro",
+  "Create a workspace to set the agent and environment for its conversations.": "Crie um espaço de trabalho para definir o agente e o ambiente de suas conversas."
 }

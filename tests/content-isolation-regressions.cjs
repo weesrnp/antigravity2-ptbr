@@ -2259,3 +2259,56 @@ test('v2.41.1 cross-origin subframe template and model tier labels translate whi
     );
     assert.equal(doc.getElementById('iso-code-v241').textContent, 'page.frameLocator("iframe")');
 });
+
+test('v2.42.0 workspace labels, memory step summaries, plugin update failures, and enterprise telemetry translate while keeping isolation intact', async t => {
+    const html = [
+        '<div id="ui-v242">',
+        '  <button id="ws-create" title="Create a workspace to set the agent and environment for its conversations.">Create workspace</button>',
+        '  <h3 id="sec-recents">Recents</h3>',
+        '  <h3 id="sec-prefs">Preferences</h3>',
+        '  <span id="mem-1">Checked memory</span>',
+        '  <span id="mem-2">Checked memories</span>',
+        '  <span id="mem-3">Updated memory</span>',
+        '  <span id="mem-4">Updated memories</span>',
+        '  <span id="mem-5">Explored 2 files, checked memory, updated memories</span>',
+        '  <span id="bare-checked">Checked</span>',
+        '  <div id="upd-plain">Failed to update My Plugin</div>',
+        '  <div id="upd-quoted">Failed to update "My Plugin"</div>',
+        '  <div id="tel-tip" title="Telemetry is disabled for enterprise and Google Cloud plans.">Telemetry is disabled for enterprise and Google Cloud plans.</div>',
+        '  <p id="tel-desc">Telemetry is disabled for enterprise and Google Cloud plans. Antigravity does not collect any of your prompts, content, or model responses, but still collects general usage patterns (e.g., feature adoption, active user counts).</p>',
+        '  <span id="brand-gerrit">Gerrit</span>',
+        '  <span id="brand-google">Google</span>',
+        '</div>',
+        '<div data-testid="user-input-step"><div class="whitespace-pre-wrap" id="iso-user-v242">Create workspace|Recents|Checked memory|Failed to update My Plugin</div></div>',
+        '<div data-testid="planner-response-text" id="iso-ai-v242">Telemetry is disabled for enterprise and Google Cloud plans.|Explored 2 files, checked memory, updated memories</div>',
+        '<pre><code id="iso-code-v242">const title = "Failed to update My Plugin";</code></pre>'
+    ].join('');
+
+    const w = await fixture(t, html);
+    const doc = w.document;
+
+    assert.equal(doc.getElementById('ws-create').textContent, 'Criar espaço de trabalho');
+    assert.equal(doc.getElementById('ws-create').getAttribute('title'), 'Crie um espaço de trabalho para definir o agente e o ambiente de suas conversas.');
+    assert.equal(doc.getElementById('sec-recents').textContent, 'Recentes');
+    assert.equal(doc.getElementById('sec-prefs').textContent, 'Preferências');
+    assert.equal(doc.getElementById('mem-1').textContent, 'Verificou memória');
+    assert.equal(doc.getElementById('mem-2').textContent, 'Verificou memórias');
+    assert.equal(doc.getElementById('mem-3').textContent, 'Atualizou memória');
+    assert.equal(doc.getElementById('mem-4').textContent, 'Atualizou memórias');
+    assert.equal(doc.getElementById('mem-5').textContent, 'Explorou 2 arquivos, Verificou memória, Atualizou memórias');
+    assert.equal(doc.getElementById('bare-checked').textContent, 'Checked');
+    assert.equal(doc.getElementById('upd-plain').textContent, 'Falha ao atualizar My Plugin');
+    assert.equal(doc.getElementById('upd-quoted').textContent, 'Falha ao atualizar "My Plugin"');
+    assert.equal(doc.getElementById('tel-tip').textContent, 'A telemetria está desativada para planos corporativos e do Google Cloud.');
+    assert.equal(doc.getElementById('tel-tip').getAttribute('title'), 'A telemetria está desativada para planos corporativos e do Google Cloud.');
+    assert.equal(
+        doc.getElementById('tel-desc').textContent,
+        'A telemetria está desativada para planos corporativos e do Google Cloud. Antigravity não coleta nenhum dos seus prompts, conteúdo ou respostas do modelo, mas ainda coleta padrões gerais de uso (por exemplo, adoção de recursos e número de usuários ativos).'
+    );
+    assert.equal(doc.getElementById('brand-gerrit').textContent, 'Gerrit');
+    assert.equal(doc.getElementById('brand-google').textContent, 'Google');
+
+    assert.equal(doc.getElementById('iso-user-v242').textContent, 'Create workspace|Recents|Checked memory|Failed to update My Plugin');
+    assert.equal(doc.getElementById('iso-ai-v242').textContent, 'Telemetry is disabled for enterprise and Google Cloud plans.|Explored 2 files, checked memory, updated memories');
+    assert.equal(doc.getElementById('iso-code-v242').textContent, 'const title = "Failed to update My Plugin";');
+});
