@@ -2312,3 +2312,80 @@ test('v2.42.0 workspace labels, memory step summaries, plugin update failures, a
     assert.equal(doc.getElementById('iso-ai-v242').textContent, 'Telemetry is disabled for enterprise and Google Cloud plans.|Explored 2 files, checked memory, updated memories');
     assert.equal(doc.getElementById('iso-code-v242').textContent, 'const title = "Failed to update My Plugin";');
 });
+
+test('v2.43.0 onboarding copy, custom workspace labels, unavailable computer, and unread status translate while keeping isolation intact', async t => {
+    const html = [
+        '<div id="ui-v243">',
+        '  <h2 id="ob-title">Before you get started</h2>',
+        '  <p id="ob-sub">A few things to know and two settings to review.</p>',
+        '  <span id="ob-setup-title">Customize your setup</span>',
+        '  <span id="ob-setup-body">Adjust preferences and agent behavior in Settings and add plugins from the Marketplace. Antigravity doesn\u2019t show ads, and advertisers don\u2019t influence responses.</span>',
+        '  <span id="ob-risk-title">Know the security risks</span>',
+        '  <span id="ob-risk-body">Automated safeguards help protect your conversations from unsafe or insecure content, but agents still carry risks, including data exfiltration or unintended data exposure.</span>',
+        '  <span id="ob-verify-title">Verify agent actions</span>',
+        '  <span id="ob-verify-body">Agents in Antigravity can act and make changes on your behalf. Review and verify their actions before relying on the results.</span>',
+        '  <p id="ob-tel-off">Telemetry is turned off for your account. Antigravity does not collect any of your prompts, content, or model responses but still collects general usage patterns such as feature adoption and active user counts.</p>',
+        '  <p id="ob-tel-ent">Telemetry is disabled for enterprise and Google Cloud plans. Antigravity does not collect any of your prompts, content, or model responses but still collects general usage patterns such as feature adoption and active user counts.</p>',
+        '  <p id="ob-tel-gcp">Antigravity does not collect any of your prompts, content, or model responses but does collect general usage patterns such as feature adoption and active user counts (\u201cproduct analytics\u201d). Telemetry data will be handled in accordance with the Google Privacy Policy.</p>',
+        '  <span id="ob-email">Get emails with newsletters, tips, and other updates about Antigravity.</span>',
+        '  <button id="ws-custom" title="Create a custom workspace from one or more folders.">New Custom Workspace</button>',
+        '  <span id="ws-citc" title="Create a custom workspace using normal folders and/or CitC workspaces.">New Custom Workspace</span>',
+        '  <span id="loc-unavail">Unavailable computer</span>',
+        '  <span id="bare-unread">Unread</span>',
+        '  <aside><span id="nav-unread">Unread</span></aside>',
+        '</div>',
+        '<div data-testid="user-input-step"><div class="whitespace-pre-wrap" id="iso-user-v243">Before you get started|New Custom Workspace|Unavailable computer</div></div>',
+        '<div data-testid="planner-response-text" id="iso-ai-v243">Agents in Antigravity can act and make changes on your behalf. Review and verify their actions before relying on the results.</div>',
+        '<pre><code id="iso-code-v243">const label = "New Custom Workspace";</code></pre>'
+    ].join('');
+
+    const w = await fixture(t, html);
+    const doc = w.document;
+
+    assert.equal(doc.getElementById('ob-title').textContent, 'Antes de começar');
+    assert.equal(doc.getElementById('ob-sub').textContent, 'Algumas coisas para saber e duas configurações para revisar.');
+    assert.equal(doc.getElementById('ob-setup-title').textContent, 'Personalize sua configuração');
+    assert.equal(
+        doc.getElementById('ob-setup-body').textContent,
+        'Ajuste as preferências e o comportamento do agente em Configurações e adicione plugins do Marketplace. O Antigravity não exibe anúncios, e anunciantes não influenciam as respostas.'
+    );
+    assert.equal(doc.getElementById('ob-risk-title').textContent, 'Conheça os riscos de segurança');
+    assert.equal(
+        doc.getElementById('ob-risk-body').textContent,
+        'Proteções automáticas ajudam a proteger suas conversas contra conteúdo inseguro ou perigoso, mas os agentes ainda apresentam riscos, incluindo exfiltração de dados ou exposição indesejada de dados.'
+    );
+    assert.equal(doc.getElementById('ob-verify-title').textContent, 'Verifique as ações do agente');
+    assert.equal(
+        doc.getElementById('ob-verify-body').textContent,
+        'Os agentes no Antigravity podem agir e fazer alterações em seu nome. Revise e verifique as ações deles antes de confiar nos resultados.'
+    );
+    assert.equal(
+        doc.getElementById('ob-tel-off').textContent,
+        'A telemetria está desativada para sua conta. Antigravity não coleta nenhum dos seus prompts, conteúdo ou respostas do modelo, mas ainda coleta padrões gerais de uso, como adoção de recursos e número de usuários ativos.'
+    );
+    assert.equal(
+        doc.getElementById('ob-tel-ent').textContent,
+        'A telemetria está desativada para planos corporativos e do Google Cloud. Antigravity não coleta nenhum dos seus prompts, conteúdo ou respostas do modelo, mas ainda coleta padrões gerais de uso, como adoção de recursos e número de usuários ativos.'
+    );
+    assert.equal(
+        doc.getElementById('ob-tel-gcp').textContent,
+        'Antigravity não coleta nenhum dos seus prompts, conteúdo ou respostas do modelo, mas coleta padrões gerais de uso, como adoção de recursos e número de usuários ativos ("análise de produto"). Os dados de telemetria serão tratados de acordo com a Política de Privacidade do Google.'
+    );
+    assert.equal(
+        doc.getElementById('ob-email').textContent,
+        'Receba e-mails com newsletters, dicas e outras novidades sobre o Antigravity.'
+    );
+    assert.equal(doc.getElementById('ws-custom').textContent, 'Novo espaço de trabalho personalizado');
+    assert.equal(doc.getElementById('ws-custom').getAttribute('title'), 'Crie um espaço de trabalho personalizado a partir de uma ou mais pastas.');
+    assert.equal(doc.getElementById('ws-citc').getAttribute('title'), 'Crie um espaço de trabalho personalizado usando pastas normais e/ou espaços de trabalho CitC.');
+    assert.equal(doc.getElementById('loc-unavail').textContent, 'Computador indisponível');
+    assert.equal(doc.getElementById('bare-unread').textContent, 'Unread');
+    assert.equal(doc.getElementById('nav-unread').textContent, 'Não lida');
+
+    assert.equal(doc.getElementById('iso-user-v243').textContent, 'Before you get started|New Custom Workspace|Unavailable computer');
+    assert.equal(
+        doc.getElementById('iso-ai-v243').textContent,
+        'Agents in Antigravity can act and make changes on your behalf. Review and verify their actions before relying on the results.'
+    );
+    assert.equal(doc.getElementById('iso-code-v243').textContent, 'const label = "New Custom Workspace";');
+});

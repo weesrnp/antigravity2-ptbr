@@ -4245,5 +4245,15 @@
   "Gemini Flash": "Gemini Flash",
   "Gemini Flash Lite": "Gemini Flash Lite",
   "Gemini Pro": "Gemini Pro",
-  "Create a workspace to set the agent and environment for its conversations.": "Crie um espaço de trabalho para definir o agente e o ambiente de suas conversas."
+  "Create a workspace to set the agent and environment for its conversations.": "Crie um espaço de trabalho para definir o agente e o ambiente de suas conversas.",
+  "A few things to know and two settings to review.": "Algumas coisas para saber e duas configurações para revisar.",
+  "Automated safeguards help protect your conversations from unsafe or insecure content, but agents still carry risks, including data exfiltration or unintended data exposure.": "Proteções automáticas ajudam a proteger suas conversas contra conteúdo inseguro ou perigoso, mas os agentes ainda apresentam riscos, incluindo exfiltração de dados ou exposição indesejada de dados.",
+  "Before you get started": "Antes de começar",
+  "Create a custom workspace from one or more folders.": "Crie um espaço de trabalho personalizado a partir de uma ou mais pastas.",
+  "Create a custom workspace using normal folders and/or CitC workspaces.": "Crie um espaço de trabalho personalizado usando pastas normais e/ou espaços de trabalho CitC.",
+  "Customize your setup": "Personalize sua configuração",
+  "Know the security risks": "Conheça os riscos de segurança",
+  "New Custom Workspace": "Novo espaço de trabalho personalizado",
+  "Unavailable computer": "Computador indisponível",
+  "Verify agent actions": "Verifique as ações do agente"
 }
