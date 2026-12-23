@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Antigravity-v2.42.0%2B-blue?style=flat-square" alt="Antigravity v2.42.0+" />
+  <img src="https://img.shields.io/badge/Antigravity-v2.43.0%2B-blue?style=flat-square" alt="Antigravity v2.43.0+" />
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.22.2-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js" />
   <img src="https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="JavaScript" />
   <img src="https://img.shields.io/badge/Electron-ASAR%20Patcher-47848F?style=flat-square&logo=electron&logoColor=white" alt="Electron" />
@@ -17,13 +17,13 @@ Tradução da interface do Antigravity 2.0 (editor de código com agentes de IA,
 
 > **Projeto comunitário e não oficial.** Sem vínculo com o Google.
 
-Compatível com o Antigravity 2.42.0+ (testado no Windows).
+Compatível com o Antigravity 2.43.0+ (testado no Windows).
 
-## Novidades da versão 2.42.0
+## Novidades da versão 2.43.0
 
-- Tradução atualizada para o Antigravity 2.42.0, com **6.015 entradas traduzidas** nos seis dicionários, cobertura das **469 strings de interface** e dos **141 plugins e servidores MCP** do catálogo local.
-- Novos textos e regras dinâmicas da 2.42.0: seção **Preferências** nas configurações por categoria, criação de espaço de trabalho e seção **Recentes** na barra lateral, resumos de etapas de memória (`Verificou memória` e `Atualizou memórias`), avisos de falha ao atualizar plugins e avisos de telemetria desativada em planos corporativos e do Google Cloud.
-- Correção em `scripts/dev_tool.js` para detectar o servidor local do Antigravity 2.42.0 em HTTP/HTTPS, além de auditoria das âncoras do processo principal no `app.asar` (`utils.js`, `preload.js`, `menu.js`, `tray.js`, `updater.js` e diálogos nativos) preservando o isolamento de código, terminal e mensagens.
+- Tradução atualizada para o Antigravity 2.43.0, com **6.025 entradas traduzidas** nos seis dicionários, cobertura das **472 strings de interface** e dos **141 plugins e servidores MCP** do catálogo local.
+- Novos textos e regras dinâmicas da 2.43.0: tela inicial de configuração (`Antes de começar`, `Personalize sua configuração`, `Conheça os riscos de segurança`, `Verifique as ações do agente`), avisos atualizados de telemetria e newsletters, rótulos de **Novo espaço de trabalho personalizado**, indicador de **Computador indisponível** e status **Não lida** isolado ao contexto da barra lateral e atividades.
+- Auditoria completa do `app.asar` da 2.43.0 (`utils.js`, `preload.js`, `menu.js`, `tray.js`, `updater.js` e diálogos nativos) preservando todas as âncoras de patch e o isolamento de código, terminal e mensagens.
 
 Se você já usava uma versão anterior da tradução, baixe a release mais recente (ou rode `git pull`), feche o Antigravity por completo e execute o instalador outra vez. O backup original (`app.asar.bak`) continua preservado.
 
